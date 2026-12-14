@@ -1,0 +1,95 @@
+---
+sectionId: "B1.1"
+course: "B1"
+title: "Cuenta de Shopify Partners y Development Store"
+order: 1
+minutes: 30
+summary: "Creas desde la CLI una dev store gratuita con plan Plus, productos de ejemplo y país México, y compruebas con theme list que tienes acceso a ella como propietario."
+---
+
+Ningún tema ni app se desarrolla sobre la tienda de un cliente: se parte de una tienda de desarrollo propia.
+
+**Requisitos:** Shopify CLI 5.x autenticada en tu organización (B1.2). La 3.x ya no recibe soporte; 4.0 y 5.0 cambiaron la salida `--json` y eliminaron `theme dev --poll`.
+
+## Paso 1: la dev store de Partners
+
+**Qué es:** la cuenta de Partners es tu organización de desarrollador. Desde ella se abre el **Dev Dashboard**, donde se crean _dev stores_ gratuitas (con cualquier plan, incluido Plus) para construir y probar temas y apps sin pagar suscripción.
+
+Se usa en dos casos:
+
+- **Antes de tocar la tienda de un cliente:** todo desarrollo nuevo arranca en una _dev store_ propia con datos de prueba.
+- **Para reproducir un _bug_ de _checkout_ o de B2B que solo existe en Plus:** se crea una _dev store_ con plan `plus`.
+
+**Cómo se usa:** desde la terminal, con la CLI ya autenticada en tu organización (también puedes hacerlo en _Dev Dashboard → Stores → Create store_).
+
+```bash
+# Crea una dev store con plan Plus, productos de ejemplo y país México
+shopify store create dev \
+  --name "agencia-sandbox-temas" \
+  --plan plus \
+  --demo-data \
+  --country MX
+
+# Lista los temas de la dev store para confirmar el acceso como propietario
+shopify theme list --store agencia-sandbox-temas.myshopify.com
+```
+
+- **`--name` fija la dirección de la tienda:** de `agencia-sandbox-temas` sale el subdominio `agencia-sandbox-temas.myshopify.com`, el mismo que recibe `--store` en el segundo comando.
+- **`--plan plus` y `--demo-data`:** la tienda nace con el plan Plus y con productos de ejemplo, sin pagar suscripción ni cargar un catálogo a mano.
+- **`shopify theme list` es la comprobación:** si lista los temas de la _dev store_, tienes acceso a ella como propietario.
+
+<Callout type="risk">
+
+- **El subdominio no se puede cambiar:** el `*.myshopify.com` se deriva del nombre y queda fijo después de crear la tienda. Elige `--name` como si fuera definitivo.
+- **Una _dev store_ no se transfiere a un cliente:** si el entregable es la tienda completa, crea desde el inicio una **_client transfer store_**.
+
+</Callout>
+
+## Ejercicio práctico
+
+<Callout type="exercise">
+
+1. Crea con la CLI una _dev store_ llamada `practica-sandbox-plus`, con plan Plus, productos de ejemplo y país México.
+2. Confirma que tienes acceso a ella como propietario listando sus temas.
+3. Decide qué tipo de tienda crearías si el cliente te pidiera, como entregable, la tienda completa.
+
+</Callout>
+
+Solución. Los dos primeros puntos son los dos comandos del Paso 1, con el nombre de la práctica:
+
+```bash
+# Crea una dev store con plan Plus, productos de ejemplo y país México
+shopify store create dev \
+  --name "practica-sandbox-plus" \
+  --plan plus \
+  --demo-data \
+  --country MX
+
+# Lista los temas de la dev store para confirmar el acceso como propietario
+shopify theme list --store practica-sandbox-plus.myshopify.com
+```
+
+- **El nombre se decide antes de ejecutar:** `practica-sandbox-plus` queda como subdominio para siempre, así que `--store` lleva `practica-sandbox-plus.myshopify.com`.
+- **Para entregar la tienda completa, una _client transfer store_:** una _dev store_ no se transfiere a un cliente, así que el tipo de tienda se elige al crearla, no al terminar el proyecto.
+
+<Callout type="risk">
+
+- **El plan de la _dev store_ tiene que coincidir con el del problema:** un _bug_ de _checkout_ o de B2B que solo existe en Plus no aparece en una _dev store_ creada con otro plan; por eso `--plan plus` va explícito.
+- **Los datos de ejemplo no son los del cliente:** `--demo-data` carga productos de prueba, y un fallo que depende del catálogo real del cliente no se reproduce con ellos.
+
+</Callout>
+
+<Callout type="mastery">
+
+Creas una _dev store_ gratuita desde la CLI o desde el Dev Dashboard con el plan que exige el problema, eliges su nombre sabiendo que fija el subdominio, confirmas el acceso como propietario con `shopify theme list` y sabes cuándo hace falta una _client transfer store_ en lugar de una _dev store_.
+
+</Callout>
+
+## Resumen
+
+- La cuenta de Partners es tu organización; las _dev stores_ se crean desde el Dev Dashboard.
+- Las _dev stores_ son gratuitas y admiten cualquier plan, incluido Plus.
+- Todo desarrollo nuevo arranca en una _dev store_ propia con datos de prueba.
+- `shopify store create dev` crea la tienda; `shopify theme list --store` confirma el acceso.
+- El subdominio `*.myshopify.com` sale del nombre y no se puede cambiar.
+- Si el entregable es la tienda completa, se crea una _client transfer store_.

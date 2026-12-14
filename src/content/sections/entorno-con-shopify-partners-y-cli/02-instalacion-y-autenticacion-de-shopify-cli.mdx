@@ -1,0 +1,136 @@
+---
+sectionId: "B1.2"
+course: "B1"
+title: "Instalación y autenticación de Shopify CLI"
+order: 2
+minutes: 35
+summary: "Instalas Shopify CLI con npm, clonas Dawn como base del tema, te autenticas con el navegador en tu máquina y con una contraseña de Theme Access en CI."
+---
+
+La CLI se instala en cada máquina y en cada _runner_ de CI, pero solo la máquina tiene navegador para el primer _login_: en CI la sesión sale de un secreto.
+
+**Requisitos:** Node.js 22 LTS o superior, Git y la _dev store_ `agencia-sandbox-temas` de B1.1.
+
+## Paso 1: instalar la CLI y el primer login
+
+**Qué es:** Shopify CLI es la herramienta oficial (paquete npm `@shopify/cli`) que sincroniza un tema local con una tienda, sirve una vista previa con recarga en caliente, ejecuta Theme Check y arranca el _language server_ de Liquid. Se instala en cada máquina de desarrollo y en cada _runner_ de CI que deba validar o publicar temas.
+
+**Cómo se usa:** comprueba los requisitos, instala la CLI con npm, clona Dawn y lanza un primer comando contra la tienda.
+
+```bash
+# Requisito: Node.js 22 LTS o superior y Git
+node --version
+git --version
+
+# Instalación global (una sola fuente: npm; evita mezclar con Homebrew)
+npm install -g @shopify/cli@latest
+shopify version
+
+# Clona Dawn como base local del proyecto
+shopify theme init tema-cliente --clone-url https://github.com/Shopify/dawn.git
+cd tema-cliente
+
+# Primer login interactivo: abre el navegador y guarda la sesión
+shopify theme list --store agencia-sandbox-temas.myshopify.com
+```
+
+- **`npm install -g @shopify/cli@latest` es la única fuente:** la CLI se instala y se actualiza siempre por npm, y `shopify version` confirma la versión que quedó instalada.
+- **`--clone-url` apunta al repositorio de Dawn:** `shopify theme init` crea la carpeta `tema-cliente` con Dawn como base local del proyecto.
+- **El primer comando contra la tienda hace el _login_:** `shopify theme list --store` abre el navegador y guarda la sesión para los comandos siguientes.
+
+<Callout type="risk">
+
+- **Dos instalaciones de la CLI:** tener una de Homebrew y otra de npm hace que el `shopify` del `PATH` no sea la versión que actualizaste. Comprueba con `which -a shopify` y deja solo una.
+- **El _login_ interactivo necesita navegador:** en un _runner_ de CI no hay ninguno que abrir, así que allí la autenticación se hace con la contraseña de Theme Access del Paso 2.
+
+</Callout>
+
+## Paso 2: autenticación en CI con Theme Access
+
+**Qué es:** una contraseña de la app **Theme Access** permite autenticarse sin navegador. La CLI la lee de una variable de entorno, junto con la tienda contra la que trabaja.
+
+**Cómo se usa:** en el _runner_, exporta la contraseña y la tienda, y ejecuta el comando sin `--store`.
+
+```bash
+# En CI: autenticación no interactiva con la contraseña de Theme Access
+export SHOPIFY_CLI_THEME_TOKEN="$THEME_ACCESS_PASSWORD"  # secreto del runner, nunca en el repo
+export SHOPIFY_FLAG_STORE="agencia-sandbox-temas.myshopify.com"
+shopify theme list
+```
+
+- **`SHOPIFY_CLI_THEME_TOKEN` sustituye al navegador:** la CLI se autentica con la contraseña de Theme Access en lugar de abrir una sesión interactiva.
+- **`SHOPIFY_FLAG_STORE` sustituye a `--store`:** por eso `shopify theme list` va sin la opción.
+
+<Callout type="risk">
+
+- **La contraseña de Theme Access nunca va en el repositorio:** se guarda como secreto del _runner_ (`$THEME_ACCESS_PASSWORD`) y se copia a la variable en la ejecución. Escrita en un archivo del repositorio, cualquiera con acceso al código puede tocar los temas de la tienda.
+- **Un secreto que no existe deja la variable vacía:** si `THEME_ACCESS_PASSWORD` no está definido en el _runner_, `export` asigna una cadena vacía sin dar error, y el fallo aparece después, al autenticarse.
+
+</Callout>
+
+## Ejercicio práctico
+
+<Callout type="exercise">
+
+1. Comprueba que tienes Node.js 22 LTS o superior y Git.
+2. Instala Shopify CLI con npm, confirma su versión y verifica que solo hay un `shopify` en el `PATH`.
+3. Clona Dawn en una carpeta `practica-dawn` y autentícate con el navegador contra la _dev store_ `practica-sandbox-plus` del ejercicio de B1.1.
+4. Escribe las variables de entorno que usaría un _runner_ de CI para listar los temas de esa misma tienda.
+
+</Callout>
+
+Solución. En tu máquina:
+
+```bash
+# Requisito: Node.js 22 LTS o superior y Git
+node --version
+git --version
+
+# Instalación global (una sola fuente: npm; evita mezclar con Homebrew)
+npm install -g @shopify/cli@latest
+shopify version
+
+# Una sola instalación en el PATH
+which -a shopify
+
+# Clona Dawn como base local del proyecto
+shopify theme init practica-dawn --clone-url https://github.com/Shopify/dawn.git
+cd practica-dawn
+
+# Primer login interactivo: abre el navegador y guarda la sesión
+shopify theme list --store practica-sandbox-plus.myshopify.com
+```
+
+Y en el _runner_ de CI:
+
+```bash
+# En CI: autenticación no interactiva con la contraseña de Theme Access
+export SHOPIFY_CLI_THEME_TOKEN="$THEME_ACCESS_PASSWORD"  # secreto del runner, nunca en el repo
+export SHOPIFY_FLAG_STORE="practica-sandbox-plus.myshopify.com"
+shopify theme list
+```
+
+- **`which -a shopify` va justo después de instalar:** si lista más de una ruta, hay otra instalación (por ejemplo, de Homebrew) y hay que dejar solo una.
+- **La misma tienda en los dos entornos:** en local va en `--store`; en CI, en `SHOPIFY_FLAG_STORE`.
+
+<Callout type="risk">
+
+- **`cd practica-dawn` antes del _login_:** los comandos de tema se lanzan desde la carpeta del tema clonado; si te quedas en la carpeta anterior, los siguientes pasos del curso trabajarán fuera del proyecto.
+- **`@latest` no fija la versión:** cada instalación toma la última publicada, así que dos máquinas instaladas en días distintos pueden quedar con versiones diferentes. `shopify version` en cada una lo deja a la vista.
+
+</Callout>
+
+<Callout type="mastery">
+
+Instalas Shopify CLI desde una sola fuente (npm), compruebas con `which -a shopify` que no hay otra instalación en el `PATH`, clonas Dawn con `shopify theme init`, te autenticas con el navegador en tu máquina y configuras un _runner_ de CI con `SHOPIFY_CLI_THEME_TOKEN` y `SHOPIFY_FLAG_STORE` sin dejar la contraseña en el repositorio.
+
+</Callout>
+
+## Resumen
+
+- Shopify CLI es el paquete npm `@shopify/cli` y necesita Node.js 22 LTS o superior y Git.
+- Se instala solo con npm; `which -a shopify` detecta una segunda instalación.
+- `shopify theme init` con `--clone-url` clona Dawn como base del tema.
+- El primer comando contra la tienda abre el navegador y guarda la sesión.
+- En CI, `SHOPIFY_CLI_THEME_TOKEN` y `SHOPIFY_FLAG_STORE` sustituyen al navegador y a `--store`.
+- La contraseña de Theme Access vive en los secretos del _runner_, nunca en el repositorio.

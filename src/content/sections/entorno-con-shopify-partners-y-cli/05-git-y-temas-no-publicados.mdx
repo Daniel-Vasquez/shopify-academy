@@ -1,0 +1,157 @@
+---
+sectionId: "B1.5"
+course: "B1"
+title: "Git y temas no publicados"
+order: 5
+minutes: 45
+summary: "Conectas el tema a GitHub, separas lo que ignoran Git y la CLI, y trabajas con ramas feature que se entregan como temas sin publicar sin revertir lo que el cliente editó."
+---
+
+Con la integración de GitHub, el cliente también hace _commits_: cada vez que guarda en el Theme Editor, la tienda escribe en la rama enlazada, y tu rama tiene que contar con ello.
+
+**Requisitos:** la carpeta `tema-cliente` en un repositorio de GitHub, `shopify.theme.toml` de B1.3 y Theme Check de B1.4.
+
+## Paso 1: el repositorio como fuente de verdad
+
+**Qué es:** el repositorio Git es la fuente de verdad del código. Se conecta a la tienda con la **integración de GitHub**, que crea un tema enlazado a una rama y le hace _commit_ a esa rama cada vez que alguien guarda en el Theme Editor. Se usa siempre que más de una persona toque el tema o el cliente edite contenido en paralelo.
+
+**Cómo se usa:** conecta el tema en _Online Store → Themes → Add theme → Connect from GitHub_ y crea `.gitignore` y `.shopifyignore` en la raíz del tema.
+
+```gitignore
+# Archivo: .gitignore
+node_modules/
+.DS_Store
+.shopify/
+```
+
+```gitignore
+# Archivo: .shopifyignore
+# Archivos que la CLI nunca debe subir ni descargar
+.github/
+.vscode/
+README.md
+package.json
+package-lock.json
+shopify.theme.toml
+```
+
+- **Cada archivo protege un lado:** `.gitignore` decide qué no entra en el repositorio; `.shopifyignore`, qué no viaja entre tu copia local y la tienda.
+- **`.github/` y `.vscode/` van a Git pero no a la tienda:** el _workflow_ y la recomendación de extensión de B1.4 son del equipo, no del tema.
+
+<Callout type="risk">
+
+- **Un archivo del tema en `.shopifyignore` sale del flujo:** la CLI no lo sube ni lo descarga. Si listas por error un archivo real del tema, como un JSON de `templates/`, sus cambios nunca llegan a la tienda.
+- **`shopify.theme.toml` sí va al repositorio:** está en `.shopifyignore`, no en `.gitignore`, así que todo el equipo comparte los entornos. No escribas contraseñas en él: en CI van como secreto (B1.2).
+
+</Callout>
+
+## Paso 2: ramas feature como temas sin publicar
+
+**Qué es:** la rama `main` queda enlazada al tema publicado, y cada rama `feature/*` se previsualiza como un tema sin publicar: se desarrolla contra un _development theme_ oculto y se entrega para revisión con `push --unpublished`.
+
+**Cómo se usa:** crea la rama desde `main` actualizado, desarrolla con `theme dev` y entrega con `push` antes de subir la rama.
+
+```bash
+# Rama de trabajo a partir de main actualizado (incluye commits del Theme Editor)
+git switch main
+git pull origin main
+git switch -c feature/mega-menu
+
+# Desarrollo local contra un development theme oculto
+shopify theme dev -e dev
+
+# Entrega para revisión: tema sin publicar con el nombre de la rama
+shopify theme push -e produccion --unpublished --json > push-result.json
+git add .
+git commit -m "feat: mega menú con columnas por colección"
+git push -u origin feature/mega-menu
+```
+
+- **`git pull origin main` antes de crear la rama:** trae los _commits_ que la integración hizo desde el Theme Editor, así que la rama nace con el contenido actual del cliente.
+- **`--json > push-result.json`:** guarda en un archivo la respuesta del `push`, con los datos del tema sin publicar que se acaba de crear.
+
+<Callout type="risk">
+
+- **Los _commits_ automáticos chocan con tu rama:** la integración hace _commits_ ("Update from Shopify for theme…") sobre `config/settings_data.json` y `templates/*.json`. Si haces _merge_ sin `git pull` previo, aparecen conflictos en esos JSON y una resolución descuidada revierte el contenido del cliente.
+- **`git add .` incluye `push-result.json`:** el archivo no está en `.gitignore`, así que el _commit_ lo sube al repositorio. Añádelo a `.gitignore` si no quieres versionarlo.
+
+</Callout>
+
+## Ejercicio práctico
+
+<Callout type="exercise">
+
+1. En `practica-dawn`, crea `.gitignore` y `.shopifyignore` de forma que `push-result.json` no llegue al repositorio.
+2. Crea la rama `feature/footer-redes` desde `main` actualizado, desarróllala contra el _development theme_ y entrégala como tema sin publicar.
+3. Antes de subir la rama para el _merge_, trae a ella los _commits_ que la integración hizo en `main` mientras trabajabas.
+
+</Callout>
+
+Solución. Crea `.gitignore` con `push-result.json` añadido:
+
+```gitignore
+# Archivo: .gitignore
+node_modules/
+.DS_Store
+.shopify/
+push-result.json
+```
+
+Crea `.shopifyignore`, igual que en el Paso 1:
+
+```gitignore
+# Archivo: .shopifyignore
+# Archivos que la CLI nunca debe subir ni descargar
+.github/
+.vscode/
+README.md
+package.json
+package-lock.json
+shopify.theme.toml
+```
+
+Y sigue el flujo de ramas:
+
+```bash
+# Rama de trabajo a partir de main actualizado (incluye commits del Theme Editor)
+git switch main
+git pull origin main
+git switch -c feature/footer-redes
+
+# Desarrollo local contra un development theme oculto
+shopify theme dev -e dev
+
+# Entrega para revisión: tema sin publicar
+shopify theme push -e produccion --unpublished --json > push-result.json
+git add .
+git commit -m "feat: enlaces a redes sociales en el footer"
+
+# Antes del merge, trae a la rama los commits del Theme Editor
+git pull origin main
+git push -u origin feature/footer-redes
+```
+
+- **`push-result.json` en `.gitignore`:** el `git add .` ya no lo incluye en el _commit_.
+- **Un segundo `git pull origin main`, desde la rama:** mezcla en `feature/footer-redes` los _commits_ automáticos de la integración, y los conflictos en los JSON se resuelven en tu rama, no en `main`.
+
+<Callout type="risk">
+
+- **Al resolver un conflicto en los JSON, la versión de `main` es la del cliente:** quedarte entera con la tuya en `config/settings_data.json` o `templates/*.json` revierte lo que guardó en el Theme Editor. Conserva sus valores y añade solo tus cambios.
+- **`git add .` añade todo lo que no está ignorado:** revisa `git status` antes del _commit_ para no subir archivos generados que falten en `.gitignore`.
+
+</Callout>
+
+<Callout type="mastery">
+
+Conectas el tema a GitHub, separas con `.gitignore` y `.shopifyignore` lo que no va al repositorio y lo que no va a la tienda, creas ramas `feature/*` desde `main` actualizado, las entregas como temas sin publicar y traes los _commits_ del Theme Editor antes del _merge_ sin revertir el contenido del cliente.
+
+</Callout>
+
+## Resumen
+
+- El repositorio Git es la fuente de verdad del código del tema.
+- La integración de GitHub hace _commit_ cada vez que alguien guarda en el Theme Editor.
+- `.gitignore` excluye del repositorio; `.shopifyignore`, de la sincronización con la tienda.
+- `main` va enlazada al tema publicado; cada `feature/*` se entrega como tema sin publicar.
+- Antes del _merge_, `git pull` trae los _commits_ automáticos sobre los JSON.
+- En un conflicto de JSON, la versión de `main` es el contenido del cliente.

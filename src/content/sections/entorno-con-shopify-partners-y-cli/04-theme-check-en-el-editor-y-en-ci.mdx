@@ -1,0 +1,190 @@
+---
+sectionId: "B1.4"
+course: "B1"
+title: "Theme Check en el editor y en CI"
+order: 4
+minutes: 40
+summary: "Configuras Theme Check con .theme-check.yml, recomiendas su extensión de VS Code a todo el equipo y lo conviertes en una compuerta de GitHub Actions que falla solo con errores."
+---
+
+Un objeto indefinido o un _script_ que bloquea el render no rompen el `push`: llegan a la tienda del cliente si nadie los detecta antes, en el editor o en CI.
+
+**Requisitos:** Shopify CLI de B1.2, la carpeta `tema-cliente` y un repositorio en GitHub para el Paso 3.
+
+## Paso 1: Theme Check en el editor
+
+**Qué es:** Theme Check es el _linter_ oficial de Liquid y JSON de temas. Vive dentro del _Shopify Liquid Language Server_ (`shopify theme language-server`), que usa la extensión **Shopify Liquid** de VS Code y que otros editores, como Zed, pueden conectar como servidor LSP. En el editor detecta al escribir objetos indefinidos, claves de traducción faltantes, _schemas_ inválidos o _scripts_ que bloquean el render.
+
+**Cómo se usa:** recomienda la extensión a todo el equipo en `.vscode/extensions.json`.
+
+```jsonc
+// Archivo: .vscode/extensions.json
+{
+  "recommendations": ["Shopify.theme-check-vscode"]
+}
+```
+
+- **`recommendations` se comparte con el repositorio:** quien abra el tema en VS Code recibe la sugerencia de instalar la misma extensión.
+
+<Callout type="risk">
+
+- **Recomendar no es instalar:** VS Code solo sugiere la extensión; quien rechace la sugerencia escribe sin Theme Check y los errores aparecen después, en CI.
+- **`.vscode/extensions.json` solo sirve en VS Code:** en Zed u otro editor hay que conectar `shopify theme language-server` como servidor LSP.
+
+</Callout>
+
+## Paso 2: las reglas en `.theme-check.yml`
+
+**Qué es:** `.theme-check.yml` es la configuración de Theme Check en la raíz del tema: de qué conjunto de reglas parte, qué carpetas ignora y qué reglas cambian de severidad o se desactivan.
+
+**Cómo se usa:** crea `.theme-check.yml` en la raíz del tema.
+
+```yaml
+# Archivo: .theme-check.yml
+extends: theme-check:recommended
+ignore:
+  - "node_modules/**"
+  - "dist/**"
+# Sube a "error" reglas que en recommended solo advierten
+UnusedAssign:
+  enabled: true
+  severity: error
+ParserBlockingScript:
+  enabled: true
+  severity: error
+TemplateLength:
+  enabled: false
+```
+
+- **`extends: theme-check:recommended` es la base:** el resto del archivo solo describe lo que cambia respecto a ella.
+- **`UnusedAssign` y `ParserBlockingScript` pasan a `error`:** en `recommended` solo advierten; con `severity: error` hacen fallar la compuerta de CI del Paso 3.
+- **`TemplateLength` se desactiva:** con `enabled: false` deja de comprobarse.
+
+<Callout type="risk">
+
+- **Subir una regla a `error` en un tema heredado:** los avisos acumulados de `UnusedAssign` o `ParserBlockingScript` se convierten de golpe en errores y el _job_ de CI falla. Límpialos antes de cambiar la severidad.
+- **Desactivar una regla la apaga en todo el tema:** `enabled: false` no avisa en ningún archivo, tampoco en los casos que sí eran un problema.
+
+</Callout>
+
+## Paso 3: la compuerta en CI
+
+**Qué es:** en CI, Theme Check es una compuerta obligatoria antes de hacer _merge_ o `push` a un tema del cliente: el _job_ falla y bloquea el cambio.
+
+**Cómo se usa:** crea el _pipeline_ en `.github/workflows/theme-check.yml`.
+
+```yaml
+# Archivo: .github/workflows/theme-check.yml
+name: Theme Check
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  theme-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install -g @shopify/cli@latest
+      # Falla el job solo con severidad "error"
+      - run: shopify theme check --fail-level error
+```
+
+- **`pull_request` y `push` a `main`:** la compuerta se ejecuta en cada _pull request_ y en cada cambio que llega a `main`.
+- **`--fail-level error`:** el _job_ falla solo con las reglas de severidad `error`, como las que sube `.theme-check.yml`.
+
+<Callout type="risk">
+
+- **Versiones distintas de Theme Check:** la extensión de VS Code y la CLI pueden traer versiones distintas, así que un archivo pasa en local y falla en CI. Fija la misma versión de `@shopify/cli` en CI (no `@latest`) y actualiza la extensión al mismo tiempo.
+- **Los avisos no rompen el _job_:** con `--fail-level error`, todo lo que es `warning` pasa y se acumula. Lo que no debe llegar al cliente tiene que estar en `error` en `.theme-check.yml`.
+
+</Callout>
+
+## Ejercicio práctico
+
+<Callout type="exercise">
+
+1. En `practica-dawn`, crea `.theme-check.yml` partiendo de `recommended`, ignorando `node_modules` y `dist`, con `UnusedAssign` y `ParserBlockingScript` como `error` y `TemplateLength` desactivada.
+2. Recomienda la extensión de Theme Check a todo el equipo.
+3. Crea el _workflow_ de GitHub Actions que falla solo con errores, con `@shopify/cli` fijada en lugar de `@latest`.
+
+</Callout>
+
+Solución. Crea `.theme-check.yml` en la raíz de `practica-dawn`:
+
+```yaml
+# Archivo: .theme-check.yml
+extends: theme-check:recommended
+ignore:
+  - "node_modules/**"
+  - "dist/**"
+# Sube a "error" reglas que en recommended solo advierten
+UnusedAssign:
+  enabled: true
+  severity: error
+ParserBlockingScript:
+  enabled: true
+  severity: error
+TemplateLength:
+  enabled: false
+```
+
+Crea `.vscode/extensions.json`:
+
+```jsonc
+// Archivo: .vscode/extensions.json
+{
+  "recommendations": ["Shopify.theme-check-vscode"]
+}
+```
+
+Y crea `.github/workflows/theme-check.yml`, con la versión mayor de la CLI fijada:
+
+```yaml
+# Archivo: .github/workflows/theme-check.yml
+name: Theme Check
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  theme-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Misma versión mayor que en local (Shopify CLI 5.x)
+      - run: npm install -g @shopify/cli@5
+      # Falla el job solo con severidad "error"
+      - run: shopify theme check --fail-level error
+```
+
+- **`@shopify/cli@5` en lugar de `@latest`:** CI deja de cambiar de versión mayor por su cuenta. Para fijar la versión exacta, escribe la que muestra `shopify version` en tu máquina.
+- **Los tres archivos van al repositorio:** la configuración, la recomendación y la compuerta son las mismas para todo el equipo.
+
+<Callout type="risk">
+
+- **`@5` sigue aceptando cualquier 5.x:** una versión menor nueva puede llegar a CI antes que a tu máquina. Si local y CI tienen que coincidir siempre, fija la versión exacta.
+- **VS Code actualiza las extensiones por su cuenta:** el editor puede adelantarse a la versión fijada en CI. Al subir la versión de la CLI en el _workflow_, comprueba también la de la extensión.
+
+</Callout>
+
+<Callout type="mastery">
+
+Configuras Theme Check en `.theme-check.yml` con las reglas que deben bloquear en `error`, recomiendas la extensión a todo el equipo, lo ejecutas en GitHub Actions con `--fail-level error` como compuerta antes del _merge_ y mantienes la misma versión de Theme Check en el editor y en CI.
+
+</Callout>
+
+## Resumen
+
+- Theme Check es el _linter_ de Liquid y JSON y vive en el _language server_.
+- VS Code lo usa con la extensión Shopify Liquid; Zed, como servidor LSP.
+- `.theme-check.yml` parte de `recommended` y sube a `error` las reglas que deben bloquear.
+- `.vscode/extensions.json` recomienda la extensión a todo el equipo.
+- En CI, `shopify theme check --fail-level error` bloquea el _merge_ solo con errores.
+- La versión de la CLI en CI y la de la extensión tienen que coincidir.

@@ -1,0 +1,10 @@
+[
+  {
+    "id": "B1",
+    "slug": "entorno-con-shopify-partners-y-cli",
+    "title": "Entorno con Shopify Partners y CLI",
+    "description": "Cuenta de Partners, dev stores, Shopify CLI, flujo con theme dev, pull y push, Theme Check y Git para temas no publicados.",
+    "plannedSections": 5,
+    "published": true
+  }
+]

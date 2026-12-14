@@ -1,0 +1,151 @@
+---
+sectionId: "B1.3"
+course: "B1"
+title: "Flujo de trabajo con theme dev, pull y push"
+order: 3
+minutes: 40
+summary: "Defines entornos con nombre en shopify.theme.toml y sigues el ciclo diario: pull de la configuración del cliente, theme dev con vista previa local y push sin publicar o sin borrar."
+---
+
+El tema vive en dos sitios a la vez: tu copia local y la tienda, donde el cliente sigue editando desde el Theme Editor. Un `push` descuidado borra ese trabajo.
+
+**Requisitos:** Shopify CLI autenticada y la carpeta `tema-cliente` con Dawn de B1.2.
+
+## Paso 1: entornos con nombre en `shopify.theme.toml`
+
+**Qué es:** `shopify.theme.toml` es un archivo en la raíz del tema que define entornos con nombre, cada uno con su tienda y, si hace falta, su tema. Sirve para no repetir _flags_ en cada comando.
+
+**Cómo se usa:** crea `shopify.theme.toml` en la raíz del tema.
+
+```toml
+# Archivo: shopify.theme.toml
+[environments.dev]
+store = "agencia-sandbox-temas.myshopify.com"
+
+[environments.produccion]
+store = "cliente-real.myshopify.com"
+theme = "158392811234"
+```
+
+- **Cada `[environments.nombre]` se elige con `-e nombre`:** `-e dev` trabaja contra la _dev store_ de B1.1, y `-e produccion` contra la tienda del cliente.
+- **`theme` fija el tema remoto del entorno:** `produccion` apunta al tema `158392811234` sin escribir su ID en cada comando.
+
+<Callout type="risk">
+
+- **`-e produccion` es la tienda real del cliente:** confundirlo con `-e dev` hace que el comando actúe sobre la tienda del cliente. Reserva ese entorno para traer su configuración y para entregar versiones.
+- **El ID del tema queda fijo en el archivo:** si el cliente sustituye ese tema por otro, `158392811234` deja de apuntar al que crees. Compruébalo con `shopify theme list -e produccion` antes de subir nada.
+
+</Callout>
+
+## Paso 2: el ciclo diario con pull, theme dev y push
+
+**Qué es:** `theme dev` sube tu copia local a un _development theme_ oculto y sirve una vista previa en `http://127.0.0.1:9292` con recarga en caliente; `pull` descarga archivos de un tema remoto; `push` sube archivos locales a un tema remoto.
+
+Se usan así:
+
+- **`theme dev` durante el desarrollo diario:** sin tocar el tema publicado.
+- **`pull` antes de empezar una tarea:** para traer los JSON que el cliente editó en el Theme Editor.
+- **`push --unpublished` para entregar:** sube una versión revisable sin publicarla.
+
+**Cómo se usa:** ejecuta los comandos del ciclo diario desde la raíz del tema.
+
+```bash
+# 1. Traer solo la configuración que el cliente edita desde el Theme Editor
+shopify theme pull -e produccion \
+  --only "templates/*.json" \
+  --only "sections/*.json" \
+  --only "config/settings_data.json"
+
+# 2. Desarrollar con vista previa local y sincronizando cambios hechos en el editor
+shopify theme dev -e dev --theme-editor-sync
+
+# 3. Subir a un tema NUEVO sin publicar para revisión del cliente
+shopify theme push -e produccion --unpublished --json
+
+# 4. Actualizar un tema existente sin borrar archivos remotos que no existan en local
+shopify theme push -e produccion --theme 158392811234 --nodelete
+```
+
+- **Cada `--only` añade un patrón:** el `pull` trae solo los JSON de plantillas, secciones y `config/settings_data.json`, y deja intacto el resto de tu código local.
+- **`--theme-editor-sync` trae los cambios hechos en el editor:** lo que se edite en el Theme Editor del _development theme_ se sincroniza con tu copia local mientras `theme dev` está en marcha.
+- **`--unpublished` frente a `--nodelete`:** el primero crea un tema nuevo sin publicar; el segundo actualiza uno existente sin borrar los archivos remotos que no estén en local.
+
+<Callout type="risk">
+
+- **Un `push` sin `--only` o `--ignore` pisa al comerciante:** sobrescribe `templates/*.json` y `config/settings_data.json`, borrando lo que personalizó en el editor. Haz `pull` de esos archivos justo antes de cada `push`.
+- **Sin `--nodelete`, el `push` a un tema existente borra:** los archivos remotos que no existan en tu copia local desaparecen del tema.
+
+</Callout>
+
+## Ejercicio práctico
+
+<Callout type="exercise">
+
+1. Crea `shopify.theme.toml` en la raíz de `practica-dawn` con un entorno `dev` para la _dev store_ `practica-sandbox-plus` y el entorno `produccion` del Paso 1.
+2. Escribe la secuencia para empezar una tarea: traer la configuración del cliente y desarrollar con vista previa local.
+3. Escribe la secuencia para actualizar el tema `158392811234` al terminar, sin perder lo que el cliente editó mientras tanto en el Theme Editor ni borrar archivos remotos.
+
+</Callout>
+
+Solución. Crea `shopify.theme.toml` en la raíz de `practica-dawn`:
+
+```toml
+# Archivo: shopify.theme.toml
+[environments.dev]
+store = "practica-sandbox-plus.myshopify.com"
+
+[environments.produccion]
+store = "cliente-real.myshopify.com"
+theme = "158392811234"
+```
+
+Al empezar la tarea:
+
+```bash
+# 1. Traer solo la configuración que el cliente edita desde el Theme Editor
+shopify theme pull -e produccion \
+  --only "templates/*.json" \
+  --only "sections/*.json" \
+  --only "config/settings_data.json"
+
+# 2. Desarrollar con vista previa local y sincronizando cambios hechos en el editor
+shopify theme dev -e dev --theme-editor-sync
+```
+
+Al terminarla:
+
+```bash
+# Traer otra vez la configuración, justo antes de subir
+shopify theme pull -e produccion \
+  --only "templates/*.json" \
+  --only "sections/*.json" \
+  --only "config/settings_data.json"
+
+# Actualizar el tema existente sin borrar archivos remotos que no existan en local
+shopify theme push -e produccion --theme 158392811234 --nodelete
+```
+
+- **Dos `pull`, uno al empezar y otro al terminar:** el cliente pudo editar el tema durante la tarea, y el segundo `pull` trae esos cambios antes de que el `push` los sobrescriba.
+- **`--nodelete` en el `push` final:** el tema `158392811234` conserva los archivos remotos que no están en tu copia local.
+
+<Callout type="risk">
+
+- **El `pull` sobrescribe tus JSON locales:** si cambiaste `templates/*.json` o `sections/*.json` durante la tarea, el segundo `pull` los sustituye por los del cliente. Guarda esos cambios en Git (B1.5) antes de traer la configuración.
+- **Un cambio del cliente entre el `pull` y el `push` se pierde:** el segundo `pull` solo protege lo guardado hasta ese momento, así que el `push` tiene que ir inmediatamente después.
+
+</Callout>
+
+<Callout type="mastery">
+
+Defines entornos con nombre en `shopify.theme.toml`, traes con `pull --only` solo la configuración que edita el cliente, desarrollas con `theme dev` y `--theme-editor-sync` sin tocar el tema publicado, y entregas con `push --unpublished` o actualizas con `push --nodelete` después de un `pull` inmediato.
+
+</Callout>
+
+## Resumen
+
+- `shopify.theme.toml` define entornos con nombre que se eligen con `-e`.
+- `theme dev` usa un _development theme_ oculto y sirve la vista previa en `127.0.0.1:9292`.
+- `pull --only` trae solo los JSON que el cliente edita en el Theme Editor.
+- `push --unpublished` crea un tema nuevo sin publicar para revisión.
+- `push --nodelete` actualiza un tema sin borrar archivos remotos ausentes en local.
+- Un `pull` de la configuración va justo antes de cada `push`.
