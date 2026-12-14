@@ -1,0 +1,203 @@
+---
+sectionId: "B2.1"
+course: "B2"
+title: "layout/theme.liquid como cascarón global"
+order: 1
+minutes: 45
+summary: "Recorres la estructura mínima de un tema y escribes layout/theme.liquid: el head, las variables CSS de los ajustes, los grupos de header y footer y content_for_layout."
+---
+
+Cada página de la tienda, sea un producto, una colección o el carrito, se pinta dentro del mismo archivo; lo que cambia de una a otra es solo lo que entra por `content_for_layout`.
+
+**Requisitos:** el módulo B1 completo y la carpeta `tema-cliente` con Dawn.
+
+## Paso 1: la estructura mínima de un tema
+
+**Qué es:** un tema Online Store 2.0 es una carpeta con un conjunto fijo de subcarpetas y archivos. Esta es la estructura mínima que la CLI reconoce como tema válido:
+
+```text
+tema-cliente/
+├── assets/
+├── blocks/
+├── config/
+│   ├── settings_data.json
+│   └── settings_schema.json
+├── layout/
+│   └── theme.liquid
+├── locales/
+├── sections/
+├── snippets/
+└── templates/
+```
+
+- **`layout/theme.liquid` es el único archivo de Liquid obligatorio de la estructura:** el resto de este paso son carpetas y los dos JSON de `config/`, que se ven en B2.6.
+
+<Callout type="risk">
+
+- **Una pieza que falta y la CLI no reconoce el tema:** si a la carpeta le falta parte de esta estructura, deja de ser un tema válido para la CLI. Comprueba la estructura antes de culpar a `theme dev` o `push`.
+- **Las carpetas del tema no admiten subcarpetas:** un archivo en `sections/header/menu.liquid` no forma parte del tema. Todos los archivos van directamente en su carpeta.
+
+</Callout>
+
+## Paso 2: el cascarón en `layout/theme.liquid`
+
+**Qué es:** `layout/theme.liquid` es el documento HTML que envuelve cada página de la tienda. Renderiza el `<head>`, los grupos de secciones globales (_header_ y _footer_) y el contenido de la plantilla activa mediante `content_for_layout`. Se usa para cargar CSS y JS globales, metadatos SEO y variables CSS derivadas de los ajustes del tema.
+
+**Cómo se usa:** escribe `layout/theme.liquid`.
+
+```liquid
+{%- comment -%} Archivo: layout/theme.liquid {%- endcomment -%}
+<!doctype html>
+<html lang="{{ request.locale.iso_code }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="canonical" href="{{ canonical_url }}">
+    <title>
+      {{ page_title }}
+      {%- if current_page != 1 %} – {{ 'general.pagination.page' | t: number: current_page }}{% endif -%}
+      {%- unless page_title contains shop.name %} – {{ shop.name }}{% endunless -%}
+    </title>
+    {%- if page_description -%}
+      <meta name="description" content="{{ page_description | escape }}">
+    {%- endif -%}
+
+    {%- comment -%} Variables CSS a partir de config/settings_schema.json {%- endcomment -%}
+    <style>
+      :root {
+        --color-background: {{ settings.color_background }};
+        --color-text: {{ settings.color_text }};
+        --page-width: {{ settings.page_width }}px;
+      }
+    </style>
+
+    {{ 'base.css' | asset_url | stylesheet_tag }}
+    <script src="{{ 'global.js' | asset_url }}" defer></script>
+
+    {%- comment -%} Obligatorio: scripts de Shopify, apps, analítica y Theme Editor {%- endcomment -%}
+    {{ content_for_header }}
+  </head>
+
+  <body class="template-{{ template.name }}">
+    <a class="skip-to-content" href="#MainContent">{{ 'accessibility.skip_to_text' | t }}</a>
+
+    {% sections 'header-group' %}
+
+    <main id="MainContent" role="main" tabindex="-1">
+      {%- comment -%} Aquí se inyecta la plantilla JSON de la página actual {%- endcomment -%}
+      {{ content_for_layout }}
+    </main>
+
+    {% sections 'footer-group' %}
+  </body>
+</html>
+```
+
+- **`{{ content_for_layout }}` es el hueco de la página:** ahí se inyecta la plantilla JSON de la página actual; todo lo que está fuera se repite en todas.
+- **`{% sections 'header-group' %}` y `{% sections 'footer-group' %}`:** renderizan los grupos de secciones globales, el _header_ y el _footer_, comunes a todas las páginas.
+- **Las variables de `:root` salen de `settings`:** los ajustes de `config/settings_schema.json` se convierten en variables CSS que usa todo el tema.
+
+<Callout type="risk">
+
+- **Sin `{{ content_for_header }}`, la tienda falla sin que se note:** dejan de funcionar el Theme Editor, las App Embeds, los Web Pixels y el _checkout_ acelerado, aunque la página se vea bien. Theme Check lo marca como `RequiredLayoutThemeObject`.
+- **`global.js` sin `defer` bloquea el render:** el navegador detiene el análisis del HTML hasta descargar y ejecutar el _script_, y la regla `ParserBlockingScript` que en B1.4 subiste a `error` hace fallar la compuerta de CI.
+
+</Callout>
+
+## Ejercicio práctico
+
+<Callout type="exercise">
+
+1. En `practica-dawn`, crea un _layout_ alterno `layout/landing.liquid` sin _header_.
+2. Crea una plantilla de página `templates/page.landing.json` que use ese _layout_ con `"layout": "landing"` y muestre la sección `main-page` de Dawn.
+
+</Callout>
+
+Solución. Crea `layout/landing.liquid`, igual que `layout/theme.liquid` pero sin el grupo del _header_:
+
+```liquid
+{%- comment -%} Archivo: layout/landing.liquid {%- endcomment -%}
+<!doctype html>
+<html lang="{{ request.locale.iso_code }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="canonical" href="{{ canonical_url }}">
+    <title>
+      {{ page_title }}
+      {%- if current_page != 1 %} – {{ 'general.pagination.page' | t: number: current_page }}{% endif -%}
+      {%- unless page_title contains shop.name %} – {{ shop.name }}{% endunless -%}
+    </title>
+    {%- if page_description -%}
+      <meta name="description" content="{{ page_description | escape }}">
+    {%- endif -%}
+
+    {%- comment -%} Variables CSS a partir de config/settings_schema.json {%- endcomment -%}
+    <style>
+      :root {
+        --color-background: {{ settings.color_background }};
+        --color-text: {{ settings.color_text }};
+        --page-width: {{ settings.page_width }}px;
+      }
+    </style>
+
+    {{ 'base.css' | asset_url | stylesheet_tag }}
+    <script src="{{ 'global.js' | asset_url }}" defer></script>
+
+    {%- comment -%} Obligatorio: scripts de Shopify, apps, analítica y Theme Editor {%- endcomment -%}
+    {{ content_for_header }}
+  </head>
+
+  <body class="template-{{ template.name }}">
+    <a class="skip-to-content" href="#MainContent">{{ 'accessibility.skip_to_text' | t }}</a>
+
+    <main id="MainContent" role="main" tabindex="-1">
+      {%- comment -%} Aquí se inyecta la plantilla JSON de la página actual {%- endcomment -%}
+      {{ content_for_layout }}
+    </main>
+
+    {% sections 'footer-group' %}
+  </body>
+</html>
+```
+
+Y crea `templates/page.landing.json`:
+
+```jsonc
+// Archivo: templates/page.landing.json
+{
+  "layout": "landing",
+  "sections": {
+    "main": {
+      "type": "main-page",
+      "settings": {}
+    }
+  },
+  "order": ["main"]
+}
+```
+
+- **`"layout": "landing"` es el nombre del archivo sin extensión:** la plantilla busca `layout/landing.liquid`; sin esa clave, usa `layout/theme.liquid`.
+- **El _layout_ alterno conserva `{{ content_for_header }}`:** quitar el _header_ no cambia lo obligatorio; sin él, una página con este _layout_ pierde el Theme Editor y las apps.
+
+<Callout type="risk">
+
+- **Dos _layouts_, dos copias del `<head>`:** un cambio en el `<head>` de `layout/theme.liquid` (un CSS nuevo, un metadato) no llega a `layout/landing.liquid`. Cada _layout_ alterno es otro archivo que mantener.
+- **Lo que vive en el _header_ desaparece con él:** en Dawn, el carrito deslizable y la navegación se renderizan desde la sección del _header_, así que una página con este _layout_ no los tiene.
+
+</Callout>
+
+<Callout type="mastery">
+
+Reconoces la estructura mínima de un tema, escribes `layout/theme.liquid` con el `<head>`, las variables CSS de los ajustes, los grupos de _header_ y _footer_ y `content_for_layout`, nunca olvidas `content_for_header`, y creas un _layout_ alterno que una plantilla JSON elige con `"layout"`.
+
+</Callout>
+
+## Resumen
+
+- La CLI solo reconoce como tema una carpeta con la estructura mínima completa.
+- `layout/theme.liquid` es el HTML que envuelve cada página de la tienda.
+- `content_for_layout` inyecta la plantilla JSON de la página actual.
+- `{% sections %}` renderiza los grupos globales de _header_ y _footer_.
+- `content_for_header` es obligatorio: sin él fallan el Theme Editor, las apps y los píxeles.
+- Un _layout_ alterno se asigna desde una plantilla JSON con `"layout"`.

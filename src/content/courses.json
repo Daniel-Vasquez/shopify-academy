@@ -6,5 +6,13 @@
     "description": "Cuenta de Partners, dev stores, Shopify CLI, flujo con theme dev, pull y push, Theme Check y Git para temas no publicados.",
     "plannedSections": 5,
     "published": true
+  },
+  {
+    "id": "B2",
+    "slug": "anatomia-de-un-tema-online-store-2-0",
+    "title": "Anatomía de un tema Online Store 2.0",
+    "description": "El layout global, los templates JSON, sections y section groups, snippets, assets, la configuración del tema y las traducciones.",
+    "plannedSections": 7,
+    "published": true
   }
 ]

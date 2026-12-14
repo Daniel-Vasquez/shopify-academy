@@ -10,28 +10,31 @@ export const getStaticPaths = (async () => {
   const courses = await getCollection("courses", ({ data }) => data.published);
   const sections = await getCollection("sections");
 
-  return courses.flatMap(({ data: course }) => {
-    const own = sections
+  const ordered = courses.flatMap(({ data: course }) =>
+    sections
       .filter((s) => s.data.course === course.id)
-      .sort((a, b) => a.data.order - b.data.order);
+      .sort((a, b) => a.data.order - b.data.order)
+      .map((entry) => ({ entry, course })),
+  );
 
-    const link = (s: (typeof own)[number]) => ({
-      href: `/cursos/${course.slug}/${s.id.split("/").pop()}`,
-      sectionId: s.data.sectionId,
-      title: s.data.title,
-    });
-
-    return own.map((entry, i) => ({
-      params: { course: course.slug, section: entry.id.split("/").pop() },
-      props: {
-        entry,
-        course,
-        toc: own.map((s) => ({ ...link(s), current: s.id === entry.id })),
-        prev: i > 0 ? link(own[i - 1]) : undefined,
-        next: i < own.length - 1 ? link(own[i + 1]) : undefined,
-      },
-    }));
+  const link = ({ entry, course }: (typeof ordered)[number]) => ({
+    href: `/cursos/${course.slug}/${entry.id.split("/").pop()}`,
+    sectionId: entry.data.sectionId,
+    title: entry.data.title,
   });
+
+  return ordered.map((item, i) => ({
+    params: { course: item.course.slug, section: item.entry.id.split("/").pop() },
+    props: {
+      entry: item.entry,
+      course: item.course,
+      toc: ordered
+        .filter((s) => s.course.id === item.course.id)
+        .map((s) => ({ ...link(s), current: s.entry.id === item.entry.id })),
+      prev: i > 0 ? link(ordered[i - 1]) : undefined,
+      next: i < ordered.length - 1 ? link(ordered[i + 1]) : undefined,
+    },
+  }));
 }) satisfies GetStaticPaths;
 
 const { entry, course, toc, prev, next } = Astro.props;
