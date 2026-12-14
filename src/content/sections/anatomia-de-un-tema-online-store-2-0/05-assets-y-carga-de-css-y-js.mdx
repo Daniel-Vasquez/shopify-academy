@@ -1,0 +1,163 @@
+---
+sectionId: "B2.5"
+course: "B2"
+title: "Assets y carga de CSS y JS"
+order: 5
+minutes: 40
+summary: "Cargas el CSS y el JS de una sección desde assets solo cuando esa sección está en la página, con URLs versionadas de asset_url y un custom element protegido contra dobles registros."
+---
+
+Un CSS que se carga en `layout/theme.liquid` (B2.1) se descarga en todas las páginas, aunque la sección que lo usa no esté en ninguna de ellas.
+
+**Requisitos:** B2.3 y la carpeta `tema-cliente` con Dawn, que trae `assets/section-image-banner.css` y `assets/icon-arrow.svg`.
+
+## Paso 1: CSS y JS por sección
+
+**Qué es:** `assets/` guarda CSS, JS, imágenes y fuentes propios del tema. Se sirven desde el CDN de Shopify con una URL versionada que genera el filtro `asset_url`. Se usa para el CSS base y el JS de componentes que no dependen de una sección concreta, y para cargar CSS por sección solo cuando esa sección está en la página.
+
+**Cómo se usa:** dentro de `sections/image-banner.liquid`, carga estilos y _script_ propios para que solo lleguen a la página si la sección se renderiza.
+
+```liquid
+{{ 'section-image-banner.css' | asset_url | stylesheet_tag }}
+<script src="{{ 'image-banner.js' | asset_url }}" defer="defer"></script>
+
+<image-banner class="banner">
+  {%- if section.settings.image != blank -%}
+    {{ section.settings.image | image_url: width: 1920 | image_tag: loading: 'eager', class: 'banner__media' }}
+  {%- endif -%}
+  {%- comment -%} SVG del tema insertado en línea para poder colorearlo con CSS {%- endcomment -%}
+  {{ 'icon-arrow.svg' | inline_asset_content }}
+</image-banner>
+```
+
+- **El CSS y el JS van dentro de la sección, no en el _layout_:** si la sección no está en la página, sus etiquetas tampoco, y el navegador no descarga nada.
+- **`asset_url` da la URL del CDN, versionada:** al cambiar el archivo cambia la URL, así que no hay que vaciar cachés a mano.
+- **`inline_asset_content` inserta el SVG en el HTML:** al estar en línea, el icono toma los colores del CSS, cosa que no pasa con un `<img>`.
+
+<Callout type="risk">
+
+- **`assets/` no admite subcarpetas:** `assets/js/app.js` no se sube. Todos los archivos van directamente en `assets/`.
+- **`loading: 'eager'` solo para lo que se ve al abrir:** la imagen se descarga de inmediato aunque el banner esté al final de la página. Si la sección no va arriba, `'lazy'` evita gastar ancho de banda en una imagen que quizá nadie vea.
+
+</Callout>
+
+## Paso 2: el script como custom element
+
+**Qué es:** `assets/image-banner.js` registra el elemento `<image-banner>` que usa la sección del Paso 1. El navegador ejecuta su `connectedCallback()` en cada `<image-banner>` de la página.
+
+**Cómo se usa:** crea `assets/image-banner.js`.
+
+```js
+// Archivo: assets/image-banner.js
+if (!customElements.get('image-banner')) {
+  customElements.define(
+    'image-banner',
+    class ImageBanner extends HTMLElement {
+      connectedCallback() {
+        this.classList.add('banner--ready');
+      }
+    }
+  );
+}
+```
+
+- **`customElements.get` antes de `define`:** el registro solo ocurre la primera vez que se ejecuta el archivo.
+- **`banner--ready` marca que el JS ya actuó:** el CSS puede aplicar estilos solo cuando el elemento está listo.
+
+<Callout type="risk">
+
+- **Sin la comprobación, el segundo registro rompe:** si la sección aparece dos veces, la página ejecuta dos veces el `<script>`, y `customElements.define` con un nombre ya registrado lanza un error.
+- **Un _bundler_ tiene que escribir archivos planos:** configúralo para que deje su salida directamente en `assets/`, sin subcarpetas, y agrega sus archivos fuente a `.shopifyignore` (B1.5) para que la CLI no los suba.
+
+</Callout>
+
+## Ejercicio práctico
+
+<Callout type="exercise">
+
+1. En `practica-dawn`, crea una sección `banner-promo` con una imagen elegible desde el Theme Editor, que cargue su propio CSS y su propio JS solo cuando se renderiza.
+2. La imagen va en la mitad de la página, así que no debe descargarse antes de tiempo.
+3. Crea el CSS y el JS en `assets/`, con el _custom element_ `<banner-promo>` protegido contra dobles registros.
+
+</Callout>
+
+Solución. Crea `sections/banner-promo.liquid`:
+
+```liquid
+{%- comment -%} Archivo: sections/banner-promo.liquid {%- endcomment -%}
+{{ 'section-banner-promo.css' | asset_url | stylesheet_tag }}
+<script src="{{ 'banner-promo.js' | asset_url }}" defer="defer"></script>
+
+<banner-promo class="banner-promo" {{ section.shopify_attributes }}>
+  {%- if section.settings.image != blank -%}
+    {{ section.settings.image | image_url: width: 1920 | image_tag: loading: 'lazy', class: 'banner-promo__media' }}
+  {%- endif -%}
+</banner-promo>
+
+{% schema %}
+{
+  "name": "Banner promocional",
+  "settings": [
+    { "type": "image_picker", "id": "image", "label": "Imagen" }
+  ],
+  "presets": [{ "name": "Banner promocional" }]
+}
+{% endschema %}
+```
+
+Crea `assets/section-banner-promo.css`:
+
+```css
+/* Archivo: assets/section-banner-promo.css */
+.banner-promo {
+  display: block;
+}
+
+.banner-promo__media {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+```
+
+Y crea `assets/banner-promo.js`:
+
+```js
+// Archivo: assets/banner-promo.js
+if (!customElements.get('banner-promo')) {
+  customElements.define(
+    'banner-promo',
+    class BannerPromo extends HTMLElement {
+      connectedCallback() {
+        this.classList.add('banner-promo--ready');
+      }
+    }
+  );
+}
+```
+
+- **`loading: 'lazy'`:** la imagen va en la mitad de la página, así que el navegador la descarga cuando se acerca a la pantalla.
+- **`display: block` en `.banner-promo`:** un _custom element_ es `inline` por defecto, y la imagen a ancho completo necesita un contenedor de bloque.
+- **Archivos planos en `assets/`:** `section-banner-promo.css` y `banner-promo.js` van sin subcarpetas, con el prefijo `section-` en el CSS como hace Dawn.
+
+<Callout type="risk">
+
+- **No ocultes la imagen hasta que llegue `banner-promo--ready`:** si el JS falla o tarda, el banner se queda vacío. Usa esa clase para mejoras, no para mostrar el contenido.
+- **El nombre de un _custom element_ lleva guion:** `customElements.define('bannerpromo', …)` lanza un error; `banner-promo` es válido.
+
+</Callout>
+
+<Callout type="mastery">
+
+Guardas el CSS y el JS en `assets/` sin subcarpetas, los cargas con `asset_url` dentro de la sección para que solo lleguen a las páginas que la usan, eliges entre `eager` y `lazy` según dónde va la imagen, insertas SVG con `inline_asset_content` y registras _custom elements_ comprobando antes `customElements.get`.
+
+</Callout>
+
+## Resumen
+
+- `assets/` guarda CSS, JS, imágenes y fuentes del tema, sin subcarpetas.
+- `asset_url` genera la URL versionada del CDN de Shopify.
+- El CSS y el JS de una sección se cargan dentro de la sección.
+- `inline_asset_content` inserta un SVG en línea para colorearlo con CSS.
+- `customElements.get` antes de `define` evita el error del doble registro.
+- Con un _bundler_, salida plana en `assets/` y fuentes en `.shopifyignore`.

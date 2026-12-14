@@ -1,0 +1,218 @@
+---
+sectionId: "B2.7"
+course: "B2"
+title: "Locales y traducciones"
+order: 7
+minutes: 40
+summary: "Separas los textos de la tienda y las etiquetas del Theme Editor en archivos de locales/, los usas con el filtro t y el prefijo t:, y pluralizas con count sin dejar traducciones sin resolver."
+---
+
+Desde B2.1, el tema ya llama a claves como `'general.pagination.page' | t` o `'products.product.on_sale' | t`; el texto que muestran vive en `locales/`, no en el Liquid.
+
+**Requisitos:** B2.1, B2.3 y B2.4, y la carpeta `tema-cliente` con Dawn.
+
+## Paso 1: los textos de la tienda
+
+**Qué es:** `locales/` contiene dos tipos de archivo: `<idioma>.json` con los textos de la tienda (botones, mensajes) y `<idioma>.schema.json` con las etiquetas del Theme Editor. El idioma por defecto lleva el sufijo `.default`. Se usa en cualquier texto fijo de la interfaz, para que el comerciante lo edite en _Edit default theme content_ y para tiendas multiidioma.
+
+**Cómo se usa:** crea `locales/es.default.json`.
+
+```jsonc
+// Archivo: locales/es.default.json
+{
+  "general": {
+    "pagination": { "page": "Página {{ number }}" }
+  },
+  "accessibility": { "skip_to_text": "Ir al contenido" },
+  "products": {
+    "product": {
+      "add_to_cart": "Agregar al carrito",
+      "sold_out": "Agotado",
+      "on_sale": "Oferta"
+    }
+  },
+  "cart": {
+    "items_count": {
+      "one": "{{ count }} artículo",
+      "other": "{{ count }} artículos"
+    }
+  }
+}
+```
+
+- **La ruta de objetos es la clave:** `products.product.on_sale` es el texto "Oferta" que usa el _snippet_ `price` de B2.4.
+- **`{{ number }}` y `{{ count }}` son huecos:** los rellenan los parámetros del filtro `t`, como el `number: current_page` del `<title>` de B2.1.
+- **`one` y `other` son las formas del plural:** `items_count` no es un texto, sino un objeto con una variante por cantidad.
+
+<Callout type="risk">
+
+- **Una clave que falta se ve en la tienda:** si el Liquid pide una clave que no está en el idioma por defecto, la tienda muestra un aviso de traducción ausente en lugar del texto, y Theme Check lo marca.
+- **Un solo idioma `.default`:** Dawn ya trae su propio archivo por defecto. Si el tuyo pasa a serlo, el anterior deja de llevar `.default`, y todas las claves que usa el tema tienen que estar en el nuevo.
+
+</Callout>
+
+## Paso 2: las etiquetas del Theme Editor
+
+**Qué es:** `<idioma>.schema.json` traduce los textos que ve el comerciante en el Theme Editor: nombres de secciones y etiquetas de sus ajustes. Se usa cuando el tema se distribuye a comerciantes de varios idiomas.
+
+**Cómo se usa:** crea `locales/es.default.schema.json`.
+
+```jsonc
+// Archivo: locales/es.default.schema.json
+{
+  "sections": {
+    "announcement": {
+      "name": "Barra de anuncios",
+      "settings": { "message": { "label": "Mensaje" } }
+    }
+  }
+}
+```
+
+- **Mismo formato, otro público:** las claves siguen la ruta de objetos, pero estos textos solo aparecen en el editor, nunca en la tienda.
+- **La estructura sigue a la sección:** `sections.announcement` agrupa el nombre de la barra de anuncios de B2.3 y la etiqueta de su ajuste `message`.
+
+<Callout type="risk">
+
+- **Una etiqueta sin `t:` es texto fijo:** el editor la muestra igual en todos los idiomas, aunque exista su traducción en `es.default.schema.json`.
+- **Los dos archivos no se mezclan:** una clave del editor en `es.default.json` (o al revés) no se encuentra desde donde se pide. Los textos de la tienda van en `.json`; los del editor, en `.schema.json`.
+
+</Callout>
+
+## Paso 3: usar las claves en Liquid y en el schema
+
+**Qué es:** el filtro `t` busca una clave de `<idioma>.json` en Liquid, y el prefijo `t:` hace lo mismo con `<idioma>.schema.json` en los `label` de un _schema_.
+
+**Cómo se usa:** en Liquid y en el _schema_ de una sección:
+
+```liquid
+<button type="submit" name="add">{{ 'products.product.add_to_cart' | t }}</button>
+<span>{{ 'cart.items_count' | t: count: cart.item_count }}</span>
+
+{% schema %}
+{
+  "name": "t:sections.announcement.name",
+  "settings": [
+    { "type": "text", "id": "message", "label": "t:sections.announcement.settings.message.label" }
+  ]
+}
+{% endschema %}
+```
+
+- **`count` elige la forma del plural:** con un artículo se usa `one`; con cualquier otra cantidad, `other`.
+- **`t:` va dentro de la cadena del JSON:** `"t:sections.announcement.name"` es la clave completa, con el prefijo delante.
+
+<Callout type="risk">
+
+- **El plural solo funciona con `count`:** con otro nombre (`t: total: cart.item_count`), Shopify devuelve el objeto `{ "one", "other" }` sin resolver y la tienda muestra "translation missing".
+- **Un texto escrito en el Liquid no se traduce:** no aparece en _Edit default theme content_ ni cambia con el idioma. Todo texto fijo de la interfaz pasa por `t`.
+
+</Callout>
+
+## Ejercicio práctico
+
+<Callout type="exercise">
+
+1. En `practica-dawn`, la sección `coleccion-destacada` de B2.4 tiene el aviso "Elige una colección en el Theme Editor." escrito en el Liquid, y su _schema_ con textos fijos. Pásalos todos a `locales/`.
+2. Añade las claves a `locales/es.default.json` y `locales/es.default.schema.json` sin perder las que ya tenían.
+
+</Callout>
+
+Solución. Sustituye `locales/es.default.json`:
+
+```jsonc
+// Archivo: locales/es.default.json
+{
+  "general": {
+    "pagination": { "page": "Página {{ number }}" }
+  },
+  "accessibility": { "skip_to_text": "Ir al contenido" },
+  "products": {
+    "product": {
+      "add_to_cart": "Agregar al carrito",
+      "sold_out": "Agotado",
+      "on_sale": "Oferta"
+    }
+  },
+  "cart": {
+    "items_count": {
+      "one": "{{ count }} artículo",
+      "other": "{{ count }} artículos"
+    }
+  },
+  "sections": {
+    "coleccion_destacada": {
+      "empty": "Elige una colección en el Theme Editor."
+    }
+  }
+}
+```
+
+Sustituye `locales/es.default.schema.json`:
+
+```jsonc
+// Archivo: locales/es.default.schema.json
+{
+  "sections": {
+    "announcement": {
+      "name": "Barra de anuncios",
+      "settings": { "message": { "label": "Mensaje" } }
+    },
+    "coleccion_destacada": {
+      "name": "Colección destacada",
+      "settings": { "collection": { "label": "Colección" } }
+    }
+  }
+}
+```
+
+Y sustituye `sections/coleccion-destacada.liquid`:
+
+```liquid
+{%- comment -%} Archivo: sections/coleccion-destacada.liquid {%- endcomment -%}
+<div class="coleccion-destacada" {{ section.shopify_attributes }}>
+  {%- if section.settings.collection != blank -%}
+    <ul class="coleccion-destacada__lista">
+      {% render 'product-card' for section.settings.collection.products as product %}
+    </ul>
+  {%- else -%}
+    <p>{{ 'sections.coleccion_destacada.empty' | t }}</p>
+  {%- endif -%}
+</div>
+
+{% schema %}
+{
+  "name": "t:sections.coleccion_destacada.name",
+  "settings": [
+    { "type": "collection", "id": "collection", "label": "t:sections.coleccion_destacada.settings.collection.label" }
+  ],
+  "presets": [{ "name": "t:sections.coleccion_destacada.name" }]
+}
+{% endschema %}
+```
+
+- **La misma ruta en los dos archivos, con contenido distinto:** `sections.coleccion_destacada` guarda el aviso de la tienda en `.json` y el nombre y la etiqueta del editor en `.schema.json`.
+- **El nombre del _preset_ también lleva `t:`:** es lo que aparece en "Agregar sección", así que se traduce como el resto.
+- **Guion bajo en la clave:** `coleccion_destacada` sigue el estilo de las claves de Dawn, aunque el archivo se llame `coleccion-destacada.liquid`.
+
+<Callout type="risk">
+
+- **Sustituir un archivo de `locales/` borra lo que no copies:** si el nuevo `es.default.json` no incluye `products.product.on_sale`, el _snippet_ `price` de B2.4 vuelve a mostrar una traducción ausente. Añade claves, no reemplaces el archivo desde cero.
+- **El cliente puede haber editado los textos:** lo que cambia en _Edit default theme content_ queda guardado en la tienda. Comprueba qué textos personalizó antes de cambiar o renombrar una clave.
+
+</Callout>
+
+<Callout type="mastery">
+
+Separas los textos de la tienda en `<idioma>.json` y las etiquetas del editor en `<idioma>.schema.json`, los usas con el filtro `t` y el prefijo `t:`, pluralizas siempre con el parámetro `count` y pasas a `locales/` todo texto fijo de la interfaz sin perder las claves que el tema ya usa.
+
+</Callout>
+
+## Resumen
+
+- `locales/<idioma>.json` guarda los textos de la tienda; `.schema.json`, los del editor.
+- El idioma por defecto lleva `.default`, y solo puede haber uno.
+- El filtro `t` lee claves en Liquid; el prefijo `t:`, en los `label` del _schema_.
+- `{{ number }}` y `{{ count }}` se rellenan con los parámetros de `t`.
+- El plural solo se resuelve si el parámetro se llama exactamente `count`.
+- Un texto escrito en el Liquid no se traduce ni se edita desde el admin.

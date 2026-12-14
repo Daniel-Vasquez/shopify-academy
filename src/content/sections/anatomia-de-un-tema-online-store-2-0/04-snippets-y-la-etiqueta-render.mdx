@@ -1,0 +1,163 @@
+---
+sectionId: "B2.4"
+course: "B2"
+title: "Snippets y la etiqueta render"
+order: 4
+minutes: 45
+summary: "Escribes snippets documentados con doc y los llamas con render, pasando cada variable como parámetro o iterando una colección, sin depender de lo que exista en la sección."
+---
+
+El mismo precio o la misma tarjeta de producto aparecen en varias secciones; copiarlos en cada una obliga a corregir el mismo error en todos los sitios.
+
+**Requisitos:** B2.3 y la carpeta `tema-cliente` con Dawn.
+
+## Paso 1: un snippet documentado
+
+**Qué es:** un _snippet_ (`snippets/*.liquid`) es un parcial reutilizable sin _schema_. Se usa para piezas repetidas en varias secciones (tarjeta de producto, precio, ícono SVG, _badge_) y para iterar con `for` y renderizar una lista sin escribir el bucle en la sección.
+
+**Cómo se usa:** crea `snippets/price.liquid`.
+
+```liquid
+{%- comment -%} Archivo: snippets/price.liquid {%- endcomment -%}
+{%- doc -%}
+  Muestra el precio de un producto o variante con precio comparativo.
+
+  @param {product} product - Producto a mostrar
+  @param {variant} [variant] - Variante concreta; si falta se usa la seleccionada
+  @param {boolean} [show_badge] - Muestra la etiqueta de oferta
+{%- enddoc -%}
+
+{%- liquid
+  assign target = variant | default: product.selected_or_first_available_variant
+  assign on_sale = false
+  if target.compare_at_price > target.price
+    assign on_sale = true
+  endif
+-%}
+
+<div class="price{% if on_sale %} price--on-sale{% endif %}">
+  <span class="price__current">{{ target.price | money }}</span>
+  {%- if on_sale -%}
+    <s class="price__compare">{{ target.compare_at_price | money }}</s>
+    {%- if show_badge -%}
+      <span class="badge">{{ 'products.product.on_sale' | t }}</span>
+    {%- endif -%}
+  {%- endif -%}
+</div>
+```
+
+- **`{%- doc -%}` declara la interfaz del _snippet_:** cada `@param` lleva su tipo, su nombre y su descripción; entre corchetes (`[variant]`, `[show_badge]`) van los opcionales.
+- **`default:` cubre el parámetro opcional:** sin `variant`, `target` es la variante seleccionada o la primera disponible del producto.
+- **`{%- liquid … -%}` agrupa la lógica:** varias etiquetas seguidas sin `{% %}` en cada línea, antes del HTML.
+
+<Callout type="risk">
+
+- **`@param` documenta, no obliga:** si una llamada olvida `product`, Liquid no da error; `target` queda vacío y el _snippet_ pinta un precio en blanco.
+- **Un _snippet_ con el nombre de uno de Dawn lo sustituye:** Dawn ya trae `snippets/price.liquid` y lo usan sus secciones. Crear el tuyo con ese nombre cambia el precio en todo el tema.
+
+</Callout>
+
+## Paso 2: llamarlo con render
+
+**Qué es:** `{% render %}` invoca un _snippet_ en un ámbito aislado: el _snippet_ solo ve las variables que le pasas como parámetros. Admite una llamada simple y una iteración con `for`.
+
+**Cómo se usa:** llama al _snippet_ desde una sección, por ejemplo dentro de `sections/featured-collection.liquid`.
+
+```liquid
+{%- comment -%} Llamada simple con parámetros con nombre {%- endcomment -%}
+{% render 'price', product: product, show_badge: true %}
+
+{%- comment -%} Iteración: el snippet recibe cada elemento como "product" {%- endcomment -%}
+{% render 'product-card' for section.settings.collection.products as product %}
+```
+
+- **El nombre va sin carpeta ni extensión:** `'price'` es `snippets/price.liquid`.
+- **`for … as product` sustituye al bucle:** el _snippet_ se renderiza una vez por producto de la colección y recibe cada uno como `product`.
+
+<Callout type="risk">
+
+- **El _snippet_ no ve la sección:** dentro de un _snippet_ renderizado no existe `section` ni las variables asignadas en el archivo padre; hay que pasarlas explícitamente (`section: section`).
+- **`{% include %}` está obsoleta:** comparte las variables del padre, justo lo que `render` evita, y Theme Check la reporta. Usa siempre `render`.
+
+</Callout>
+
+## Ejercicio práctico
+
+<Callout type="exercise">
+
+1. En `practica-dawn`, crea un _snippet_ `product-card` documentado que muestre la imagen, el título con enlace y el precio de un producto, reutilizando `price` con la etiqueta de oferta.
+2. Crea una sección `coleccion-destacada` con una colección elegible en el Theme Editor que pinte una tarjeta por producto sin escribir el bucle, y un aviso si no se eligió colección.
+
+</Callout>
+
+Solución. Crea `snippets/product-card.liquid`:
+
+```liquid
+{%- comment -%} Archivo: snippets/product-card.liquid {%- endcomment -%}
+{%- doc -%}
+  Tarjeta de producto con imagen, título y precio.
+
+  @param {product} product - Producto a mostrar
+{%- enddoc -%}
+
+<li class="product-card">
+  <a href="{{ product.url }}" class="product-card__link">
+    {%- if product.featured_image != blank -%}
+      {{ product.featured_image | image_url: width: 600 | image_tag: loading: 'lazy', class: 'product-card__media' }}
+    {%- endif -%}
+    <span class="product-card__title">{{ product.title | escape }}</span>
+  </a>
+  {% render 'price', product: product, show_badge: true %}
+</li>
+```
+
+Y crea `sections/coleccion-destacada.liquid`:
+
+```liquid
+{%- comment -%} Archivo: sections/coleccion-destacada.liquid {%- endcomment -%}
+<div class="coleccion-destacada" {{ section.shopify_attributes }}>
+  {%- if section.settings.collection != blank -%}
+    <ul class="coleccion-destacada__lista">
+      {% render 'product-card' for section.settings.collection.products as product %}
+    </ul>
+  {%- else -%}
+    <p>Elige una colección en el Theme Editor.</p>
+  {%- endif -%}
+</div>
+
+{% schema %}
+{
+  "name": "Colección destacada",
+  "settings": [
+    { "type": "collection", "id": "collection", "label": "Colección" }
+  ],
+  "presets": [{ "name": "Colección destacada" }]
+}
+{% endschema %}
+```
+
+- **Un _snippet_ llama a otro:** `product-card` reutiliza `price` y le pasa `product` explícitamente, porque tampoco ve las variables de quien lo llama.
+- **El `<li>` va en el _snippet_ y el `<ul>` en la sección:** cada iteración de `for … as product` aporta un elemento de la lista.
+- **`if section.settings.collection != blank`:** sin colección elegida, la sección muestra el aviso en lugar de una lista vacía.
+
+<Callout type="risk">
+
+- **`collection.products` no trae todos los productos:** sin `paginate` (B3.4) devuelve como máximo 50. Una colección más grande se corta sin avisar.
+- **Una clave de traducción que no existe se ve en la tienda:** `price` usa `'products.product.on_sale' | t`, que Dawn define en `locales/`. En un tema sin esa clave, la etiqueta muestra un aviso de traducción ausente en lugar del texto.
+
+</Callout>
+
+<Callout type="mastery">
+
+Escribes _snippets_ sin _schema_ y los documentas con `{% doc %}` y `@param`, los llamas con `render` pasando cada variable como parámetro con nombre, iteras una colección con `render … for … as` y sabes que un _snippet_ nunca ve `section` ni las variables del archivo padre si no se las pasas.
+
+</Callout>
+
+## Resumen
+
+- Un _snippet_ es un parcial reutilizable de `snippets/`, sin _schema_.
+- `{% doc %}` y `@param` documentan sus parámetros; entre corchetes, los opcionales.
+- `render` aísla el ámbito: el _snippet_ solo ve lo que le pasas.
+- `render … for … as` renderiza el _snippet_ una vez por elemento.
+- `section` y las variables del padre se pasan explícitamente, como `section: section`.
+- `{% include %}` está obsoleta y Theme Check la reporta.

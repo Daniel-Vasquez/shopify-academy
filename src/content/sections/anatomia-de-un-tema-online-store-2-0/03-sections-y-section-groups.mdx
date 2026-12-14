@@ -1,0 +1,172 @@
+---
+sectionId: "B2.3"
+course: "B2"
+title: "Sections y section groups"
+order: 3
+minutes: 45
+summary: "Escribes una sección con su HTML, su lógica y su schema, y la colocas en un section group que comparten todas las páginas y que el Theme Editor edita como bloque global."
+---
+
+Las secciones de una plantilla JSON (B2.2) cambian de una página a otra; las del _header_ y el _footer_, que `{% sections %}` renderiza en `layout/theme.liquid` (B2.1), se repiten en todas y viven en su propio JSON.
+
+**Requisitos:** B2.1, B2.2 y la carpeta `tema-cliente` con Dawn.
+
+## Paso 1: una sección con su schema
+
+**Qué es:** una sección (`sections/*.liquid`) es un módulo con su HTML, su lógica y un `{% schema %}`. Se usa para cualquier módulo reordenable en una página: un _hero_, un carrusel, unas preguntas frecuentes.
+
+**Cómo se usa:** crea `sections/announcement-bar.liquid`.
+
+```liquid
+{%- comment -%} Archivo: sections/announcement-bar.liquid {%- endcomment -%}
+{%- if section.settings.message != blank -%}
+  <div class="announcement-bar" {{ section.shopify_attributes }}>
+    {%- if section.settings.link != blank -%}
+      <a href="{{ section.settings.link }}">{{ section.settings.message | escape }}</a>
+    {%- else -%}
+      <p>{{ section.settings.message | escape }}</p>
+    {%- endif -%}
+  </div>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Barra de anuncios",
+  "tag": "aside",
+  "class": "section-announcement",
+  "enabled_on": { "groups": ["header"] },
+  "settings": [
+    { "type": "text", "id": "message", "label": "Mensaje", "default": "Envío gratis desde $999 MXN" },
+    { "type": "url", "id": "link", "label": "Enlace" }
+  ],
+  "presets": [{ "name": "Barra de anuncios" }]
+}
+{% endschema %}
+```
+
+- **Cada `id` de `settings` se lee como `section.settings.<id>`:** `message` y `link` son los campos que el comerciante rellena en el Theme Editor.
+- **`tag` y `class` describen el envoltorio:** Shopify envuelve la sección en un `<aside>` con la clase `section-announcement`, en lugar del `<div>` por defecto.
+- **`enabled_on` y `presets` deciden dónde se puede añadir:** la sección solo se ofrece en grupos de tipo `header`, y el _preset_ es lo que la hace aparecer en "Agregar sección".
+
+<Callout type="risk">
+
+- **Sin `section.shopify_attributes`, el editor no la encuentra:** el Theme Editor usa esos atributos para seleccionar y resaltar la sección en la vista previa. Sin ellos, la sección se pinta pero no se puede señalar desde el editor.
+- **Un texto del comerciante sin `escape` es HTML:** si `message` lleva `<` o comillas, sin el filtro se interpretan como etiquetas. `escape` lo muestra como texto.
+
+</Callout>
+
+## Paso 2: el section group compartido
+
+**Qué es:** un _section group_ (`sections/header-group.json`, `sections/footer-group.json`) es un JSON con varias secciones que se comparten en todas las páginas y se editan como bloque global. Se usa para la barra de anuncios con el _header_, el _footer_ con la _newsletter_ o un `aside` lateral global.
+
+**Cómo se usa:** crea `sections/header-group.json`.
+
+```jsonc
+// Archivo: sections/header-group.json
+{
+  "type": "header",
+  "name": "Grupo de encabezado",
+  "sections": {
+    "announcement": {
+      "type": "announcement-bar",
+      "settings": { "message": "Envío gratis desde $999 MXN" }
+    },
+    "header": {
+      "type": "header",
+      "settings": { "menu": "main-menu", "sticky": true }
+    }
+  },
+  "order": ["announcement", "header"]
+}
+```
+
+- **El nombre del archivo es el que usa el _layout_:** `{% sections 'header-group' %}` de B2.1 renderiza este JSON.
+- **El `type` del grupo casa con `enabled_on`:** como el grupo es `"type": "header"`, admite la barra de anuncios del Paso 1, que declara `"groups": ["header"]`.
+- **Mismo formato que una plantilla:** `sections` y `order` funcionan igual que en B2.2; aquí la barra va antes que el _header_.
+
+<Callout type="risk">
+
+- **El `type` de un grupo está cerrado:** solo acepta `header`, `footer`, `aside` o `custom.<nombre>`. Cualquier otro valor no es un grupo válido.
+- **Una sección incompatible no se ofrece:** si no declara un `enabled_on.groups` compatible con el grupo (o la excluye con `disabled_on`), no aparece en "Agregar sección" dentro del grupo.
+
+</Callout>
+
+## Ejercicio práctico
+
+<Callout type="exercise">
+
+1. En `practica-dawn`, crea una sección `aviso-legal` con un texto editable, que solo se pueda añadir a grupos de tipo `footer` y que se pinte dentro de un `<div>`.
+2. Crea `sections/footer-group.json` con el _footer_ de Dawn y, debajo, la sección `aviso-legal`.
+
+</Callout>
+
+Solución. Crea `sections/aviso-legal.liquid`:
+
+```liquid
+{%- comment -%} Archivo: sections/aviso-legal.liquid {%- endcomment -%}
+{%- if section.settings.texto != blank -%}
+  <div class="aviso-legal" {{ section.shopify_attributes }}>
+    <p>{{ section.settings.texto | escape }}</p>
+  </div>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Aviso legal",
+  "tag": "div",
+  "class": "section-aviso-legal",
+  "enabled_on": { "groups": ["footer"] },
+  "settings": [
+    { "type": "text", "id": "texto", "label": "Texto", "default": "Precios en MXN con IVA incluido" }
+  ],
+  "presets": [{ "name": "Aviso legal" }]
+}
+{% endschema %}
+```
+
+Y crea `sections/footer-group.json`:
+
+```jsonc
+// Archivo: sections/footer-group.json
+{
+  "type": "footer",
+  "name": "Grupo de pie de página",
+  "sections": {
+    "footer": {
+      "type": "footer",
+      "settings": {}
+    },
+    "aviso": {
+      "type": "aviso-legal",
+      "settings": { "texto": "Precios en MXN con IVA incluido" }
+    }
+  },
+  "order": ["footer", "aviso"]
+}
+```
+
+- **`"groups": ["footer"]` y `"type": "footer"` tienen que coincidir:** con cualquier otro tipo de grupo, `aviso-legal` no aparecería en "Agregar sección".
+- **`"type": "aviso-legal"` es el nombre del archivo sin extensión:** el grupo encuentra la sección por `sections/aviso-legal.liquid`.
+- **`"settings": {}` en el _footer_:** la sección de Dawn usa los valores por defecto de su _schema_.
+
+<Callout type="risk">
+
+- **El grupo lo edita también el cliente:** lo que guarda en el Theme Editor se escribe en `sections/footer-group.json`, como los JSON de `sections/*.json` que trae el `pull` de B1.3. Un `push` sin `pull` previo sobrescribe su _footer_.
+- **Renombrar el archivo de la sección rompe el grupo:** si `aviso-legal.liquid` cambia de nombre, el `type` del JSON apunta a una sección que ya no existe. Renombra los dos a la vez.
+
+</Callout>
+
+<Callout type="mastery">
+
+Escribes una sección con su HTML, su lógica y un `{% schema %}` con `settings`, `tag`, `class`, `enabled_on` y `presets`, la colocas en un _section group_ cuyo `type` es compatible y sabes que ese JSON es el que renderiza `{% sections %}` en el _layout_ y el que edita el cliente.
+
+</Callout>
+
+## Resumen
+
+- Una sección es un archivo `sections/*.liquid` con HTML, lógica y `{% schema %}`.
+- `section.settings.<id>` lee los ajustes que el comerciante rellena en el editor.
+- Un _section group_ es un JSON de secciones compartido por todas las páginas.
+- El `type` de un grupo solo admite `header`, `footer`, `aside` o `custom.<nombre>`.
+- `enabled_on.groups` decide en qué grupos se ofrece una sección.
+- `section.shopify_attributes` y `escape` van en toda sección con texto del comerciante.

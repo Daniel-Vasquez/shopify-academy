@@ -1,0 +1,133 @@
+---
+sectionId: "B2.2"
+course: "B2"
+title: "Templates JSON"
+order: 2
+minutes: 40
+summary: "Escribes una plantilla JSON alterna de producto con sus secciones, bloques, ajustes y orden, y la asignas a productos concretos sin tocar HTML ni Liquid."
+---
+
+Lo que entra por `content_for_layout` (B2.1) no es Liquid escrito a mano: es una lista de secciones con sus ajustes, guardada en JSON, que el comerciante reordena desde el Theme Editor.
+
+**Requisitos:** B2.1 y la carpeta `tema-cliente` con Dawn, que trae las secciones `main-product` y `collapsible-content`.
+
+## Paso 1: la plantilla como modelo de datos
+
+**Qué es:** un archivo `templates/<tipo>.json` describe qué secciones aparecen en una página, con qué ajustes y en qué orden. No contiene HTML ni Liquid: es el modelo de datos que edita el Theme Editor.
+
+Se usa en dos casos:
+
+- **Para cada tipo de página:** `product`, `collection`, `index`, `page`, `cart`, `search`, `404`, `blog`, `article` y `list-collections`.
+- **Para plantillas alternas:** como `product.preventa.json`, que el comerciante asigna a productos concretos.
+
+**Cómo se usa:** crea `templates/product.preventa.json`.
+
+```jsonc
+// Archivo: templates/product.preventa.json
+{
+  "sections": {
+    "main": {
+      "type": "main-product",
+      "blocks": {
+        "title": { "type": "title", "settings": {} },
+        "price": { "type": "price", "settings": {} },
+        "aviso_preventa": {
+          "type": "text",
+          "settings": { "text": "Envío a partir del 15 de enero" }
+        },
+        "buy_buttons": {
+          "type": "buy_buttons",
+          "settings": { "show_dynamic_checkout": false }
+        }
+      },
+      "block_order": ["title", "price", "aviso_preventa", "buy_buttons"],
+      "settings": { "enable_sticky_info": true }
+    },
+    "faq": {
+      "type": "collapsible-content",
+      "settings": { "heading": "Preguntas sobre la preventa" }
+    }
+  },
+  "order": ["main", "faq"]
+}
+```
+
+- **`sections` guarda, `order` decide:** `sections` es un mapa de secciones por identificador (`main`, `faq`), y `order` fija cuáles se muestran y en qué orden. Dentro de cada sección, `blocks` y `block_order` hacen lo mismo con los bloques.
+- **`type` apunta a un archivo del tema:** `"type": "main-product"` es `sections/main-product.liquid`, y los tipos de bloque (`title`, `price`, `text`, `buy_buttons`) son los que define el _schema_ de esa sección.
+- **El sufijo crea la plantilla alterna:** `product.preventa.json` es una plantilla más de tipo `product`, con el nombre `preventa`.
+
+<Callout type="risk">
+
+- **Límites de la plantilla:** una plantilla JSON admite como máximo 25 secciones, y cada sección, 50 bloques. Una página que crece sin control choca con ese techo.
+- **Renombrar o eliminar un tipo de bloque rompe las plantillas:** si cambias el _schema_, los JSON que usan ese tipo quedan inválidos y `shopify theme push` falla con un error de validación hasta que los corrijas.
+
+</Callout>
+
+## Ejercicio práctico
+
+<Callout type="exercise">
+
+1. En `practica-dawn`, crea una plantilla alterna de producto `bajo-pedido` con título, precio, un texto "Fabricación en 10 días hábiles" y los botones de compra con el _checkout_ acelerado activo.
+2. Añádele debajo una sección de contenido desplegable con el título "Cómo funciona el pedido".
+3. Asígnala a un producto de la _dev store_ `practica-sandbox-plus`.
+
+</Callout>
+
+Solución. Crea `templates/product.bajo-pedido.json`:
+
+```jsonc
+// Archivo: templates/product.bajo-pedido.json
+{
+  "sections": {
+    "main": {
+      "type": "main-product",
+      "blocks": {
+        "title": { "type": "title", "settings": {} },
+        "price": { "type": "price", "settings": {} },
+        "aviso_fabricacion": {
+          "type": "text",
+          "settings": { "text": "Fabricación en 10 días hábiles" }
+        },
+        "buy_buttons": {
+          "type": "buy_buttons",
+          "settings": { "show_dynamic_checkout": true }
+        }
+      },
+      "block_order": ["title", "price", "aviso_fabricacion", "buy_buttons"],
+      "settings": { "enable_sticky_info": true }
+    },
+    "faq": {
+      "type": "collapsible-content",
+      "settings": { "heading": "Cómo funciona el pedido" }
+    }
+  },
+  "order": ["main", "faq"]
+}
+```
+
+Súbela con el flujo de B1.3 y, en el admin de la tienda, elígela en la ficha del producto, en el selector _Theme template_.
+
+- **`show_dynamic_checkout: true`:** a diferencia de la preventa, aquí el botón de _checkout_ acelerado sí aparece.
+- **`aviso_fabricacion` es un identificador libre:** solo tiene que coincidir entre `blocks` y `block_order`; lo que fija el bloque es su `type`.
+
+<Callout type="risk">
+
+- **Un identificador que no coincide:** si `block_order` nombra un bloque que no está en `blocks` (o `order`, una sección que no está en `sections`), la plantilla no es válida. Copia los identificadores, no los reescribas.
+- **La plantilla asignada vive en la tienda, no en el JSON:** qué productos usan `bajo-pedido` se guarda en cada producto. Si borras o renombras el archivo, esos productos dejan de tener su plantilla alterna.
+
+</Callout>
+
+<Callout type="mastery">
+
+Escribes una plantilla JSON con `sections`, `order`, `blocks`, `block_order` y `settings`, sabes que cada `type` apunta a una sección del tema y a los bloques de su _schema_, creas plantillas alternas con sufijo para productos concretos y respetas los límites de 25 secciones y 50 bloques.
+
+</Callout>
+
+## Resumen
+
+- `templates/<tipo>.json` describe secciones, ajustes y orden de una página, sin HTML ni Liquid.
+- `sections` y `blocks` guardan; `order` y `block_order` deciden qué se muestra y cómo.
+- `type` apunta a una sección del tema o a un bloque de su _schema_.
+- Una plantilla alterna lleva sufijo, como `product.preventa.json`, y se asigna por producto.
+- Máximo 25 secciones por plantilla y 50 bloques por sección.
+- Renombrar un tipo de bloque invalida los JSON y hace fallar el `push`.

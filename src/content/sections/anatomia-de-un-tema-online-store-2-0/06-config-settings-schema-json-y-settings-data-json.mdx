@@ -1,0 +1,252 @@
+---
+sectionId: "B2.6"
+course: "B2"
+title: "config/settings_schema.json y settings_data.json"
+order: 6
+minutes: 45
+summary: "Defines los ajustes globales del tema en settings_schema.json, guardas sus valores y presets de estilo en settings_data.json y llevas la tipografía elegida al layout con font_face."
+---
+
+Las variables `settings.color_background`, `settings.color_text` y `settings.page_width` que `layout/theme.liquid` usa desde B2.1 no salen de la nada: las declara un archivo y sus valores los guarda otro.
+
+**Requisitos:** B2.1, el flujo de `pull` y `push` de B1.3 y la carpeta `tema-cliente` con Dawn.
+
+## Paso 1: los ajustes globales en `settings_schema.json`
+
+**Qué es:** `config/settings_schema.json` define los ajustes globales del tema (colores, tipografías, anchos) que aparecen en _Theme settings_. Se usa para valores de marca que deben ser iguales en todo el sitio y que el cliente puede cambiar sin código.
+
+**Cómo se usa:** crea `config/settings_schema.json`.
+
+```jsonc
+// Archivo: config/settings_schema.json
+[
+  {
+    "name": "theme_info",
+    "theme_name": "Tema Cliente",
+    "theme_version": "1.0.0",
+    "theme_author": "Agencia Norte",
+    "theme_documentation_url": "https://docs.example.com/tema-cliente",
+    "theme_support_url": "https://soporte.example.com"
+  },
+  {
+    "name": "Colores",
+    "settings": [
+      { "type": "color", "id": "color_background", "label": "Fondo", "default": "#FFFFFF" },
+      { "type": "color", "id": "color_text", "label": "Texto", "default": "#121212" }
+    ]
+  },
+  {
+    "name": "Diseño",
+    "settings": [
+      {
+        "type": "range",
+        "id": "page_width",
+        "label": "Ancho máximo de página",
+        "min": 1000,
+        "max": 1600,
+        "step": 100,
+        "unit": "px",
+        "default": 1200
+      },
+      { "type": "font_picker", "id": "type_body_font", "label": "Tipografía de cuerpo", "default": "assistant_n4" }
+    ]
+  }
+]
+```
+
+- **El primer objeto, `theme_info`, no es un ajuste:** describe el tema (nombre, versión, autor y enlaces de documentación y soporte).
+- **Cada objeto con `settings` es un grupo de _Theme settings_:** "Colores" y "Diseño" son los apartados que ve el cliente.
+- **Cada `id` se lee como `settings.<id>` en todo el tema:** por eso `color_background` es la `settings.color_background` del `:root` de B2.1.
+
+<Callout type="risk">
+
+- **Un `range` mal dimensionado no se guarda:** falla si `(max - min) / step` supera 101 pasos o si el `default` no cae en un paso válido. Aquí hay 6 pasos, y 1200 es múltiplo de 100 desde 1000.
+- **Renombrar un `id` pierde el valor guardado:** el valor elegido por el cliente sigue guardado con el `id` anterior, y el ajuste nuevo vuelve a su `default`.
+
+</Callout>
+
+## Paso 2: valores y presets en `settings_data.json`
+
+**Qué es:** `config/settings_data.json` guarda los valores elegidos y los _presets_ de estilo: variantes del tema que se eligen al instalarlo.
+
+**Cómo se usa:** crea `config/settings_data.json`.
+
+```jsonc
+// Archivo: config/settings_data.json
+{
+  "current": "Claro",
+  "presets": {
+    "Claro": {
+      "color_background": "#FFFFFF",
+      "color_text": "#121212",
+      "page_width": 1200,
+      "type_body_font": "assistant_n4"
+    },
+    "Oscuro": {
+      "color_background": "#121212",
+      "color_text": "#F5F5F5",
+      "page_width": 1200,
+      "type_body_font": "assistant_n4"
+    }
+  }
+}
+```
+
+- **`current` nombra el _preset_ activo:** la tienda usa los valores de "Claro" hasta que se elige otro.
+- **Las claves de cada _preset_ son los `id` del Paso 1:** `color_background`, `color_text`, `page_width` y `type_body_font`.
+
+<Callout type="risk">
+
+- **El editor reescribe `settings_data.json`:** cada cambio del cliente en _Theme settings_ se guarda en este archivo. Nunca lo subas a producción sin hacer `pull` antes.
+- **Una clave mal escrita en un _preset_ no avisa:** si no coincide con ningún `id` de `settings_schema.json`, ese valor no llega a ningún ajuste y el ajuste real se queda con su `default`.
+
+</Callout>
+
+## Paso 3: la tipografía en el layout
+
+**Qué es:** el `font_picker` del Paso 1 guarda un identificador de fuente (`assistant_n4`). En el _layout_, el filtro `font_face` genera su declaración `@font-face` y el objeto de la fuente da su familia, sus familias de respaldo y su peso.
+
+**Cómo se usa:** usa la fuente en `layout/theme.liquid`.
+
+```liquid
+{{ settings.type_body_font | font_face: font_display: 'swap' }}
+<style>
+  :root {
+    --font-body-family: {{ settings.type_body_font.family }}, {{ settings.type_body_font.fallback_families }};
+    --font-body-weight: {{ settings.type_body_font.weight }};
+  }
+</style>
+```
+
+- **`font_display: 'swap'`:** el texto se pinta con la fuente de respaldo mientras la tipografía se descarga.
+- **`fallback_families` va detrás de `family`:** si la fuente no carga, el navegador usa las de respaldo.
+
+<Callout type="risk">
+
+- **`font_face` devuelve CSS, no HTML:** la regla `@font-face` solo tiene efecto dentro de un `<style>`. Escrita fuera, como en este fragmento, el navegador no la aplica; en el ejercicio va dentro.
+- **Las variables CSS no aplican la fuente por sí solas:** `--font-body-family` solo cambia el texto cuando una regla la usa, por ejemplo `font-family: var(--font-body-family)` en `body`.
+
+</Callout>
+
+## Ejercicio práctico
+
+<Callout type="exercise">
+
+1. En `practica-dawn`, añade a `config/settings_data.json` un tercer _preset_ "Alto contraste", con fondo `#000000`, texto `#FFFFFF` y un ancho de página de 1400 px válido para el `range` del Paso 1.
+2. Integra la tipografía de cuerpo en el `layout/theme.liquid` de B2.1, para que todo el texto del tema la use.
+
+</Callout>
+
+Solución. Sustituye `config/settings_data.json`:
+
+```jsonc
+// Archivo: config/settings_data.json
+{
+  "current": "Claro",
+  "presets": {
+    "Claro": {
+      "color_background": "#FFFFFF",
+      "color_text": "#121212",
+      "page_width": 1200,
+      "type_body_font": "assistant_n4"
+    },
+    "Oscuro": {
+      "color_background": "#121212",
+      "color_text": "#F5F5F5",
+      "page_width": 1200,
+      "type_body_font": "assistant_n4"
+    },
+    "Alto contraste": {
+      "color_background": "#000000",
+      "color_text": "#FFFFFF",
+      "page_width": 1400,
+      "type_body_font": "assistant_n4"
+    }
+  }
+}
+```
+
+Y sustituye `layout/theme.liquid`:
+
+```liquid
+{%- comment -%} Archivo: layout/theme.liquid {%- endcomment -%}
+<!doctype html>
+<html lang="{{ request.locale.iso_code }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="canonical" href="{{ canonical_url }}">
+    <title>
+      {{ page_title }}
+      {%- if current_page != 1 %} – {{ 'general.pagination.page' | t: number: current_page }}{% endif -%}
+      {%- unless page_title contains shop.name %} – {{ shop.name }}{% endunless -%}
+    </title>
+    {%- if page_description -%}
+      <meta name="description" content="{{ page_description | escape }}">
+    {%- endif -%}
+
+    {%- comment -%} Variables CSS a partir de config/settings_schema.json {%- endcomment -%}
+    <style>
+      {{ settings.type_body_font | font_face: font_display: 'swap' }}
+
+      :root {
+        --color-background: {{ settings.color_background }};
+        --color-text: {{ settings.color_text }};
+        --page-width: {{ settings.page_width }}px;
+        --font-body-family: {{ settings.type_body_font.family }}, {{ settings.type_body_font.fallback_families }};
+        --font-body-weight: {{ settings.type_body_font.weight }};
+      }
+
+      body {
+        font-family: var(--font-body-family);
+        font-weight: var(--font-body-weight);
+      }
+    </style>
+
+    {{ 'base.css' | asset_url | stylesheet_tag }}
+    <script src="{{ 'global.js' | asset_url }}" defer></script>
+
+    {%- comment -%} Obligatorio: scripts de Shopify, apps, analítica y Theme Editor {%- endcomment -%}
+    {{ content_for_header }}
+  </head>
+
+  <body class="template-{{ template.name }}">
+    <a class="skip-to-content" href="#MainContent">{{ 'accessibility.skip_to_text' | t }}</a>
+
+    {% sections 'header-group' %}
+
+    <main id="MainContent" role="main" tabindex="-1">
+      {%- comment -%} Aquí se inyecta la plantilla JSON de la página actual {%- endcomment -%}
+      {{ content_for_layout }}
+    </main>
+
+    {% sections 'footer-group' %}
+  </body>
+</html>
+```
+
+- **1400 es un paso válido:** cae entre 1000 y 1600 y es múltiplo de 100 desde 1000, así que el `range` lo acepta.
+- **`font_face` dentro del `<style>`:** la regla `@font-face` queda en CSS, junto a las variables de color y ancho de B2.1.
+- **`body` usa las variables:** sin esa regla, `--font-body-family` y `--font-body-weight` existirían sin cambiar ningún texto.
+
+<Callout type="risk">
+
+- **Un `page_width` fuera de los pasos del `range`:** 1450 no cae en un paso de 100 y el valor no se guarda. Calcula siempre desde `min` con el `step`.
+- **Añadir un _preset_ no lo activa:** `current` sigue en "Claro". El cliente elige "Alto contraste" desde _Theme settings_, y eso vuelve a reescribir `settings_data.json`.
+
+</Callout>
+
+<Callout type="mastery">
+
+Declaras ajustes globales en `settings_schema.json` con `id` que se leen como `settings.<id>`, dimensionas un `range` con pasos válidos, guardas valores y _presets_ en `settings_data.json` sabiendo que el editor lo reescribe, y llevas la tipografía elegida al _layout_ con `font_face` dentro de un `<style>`.
+
+</Callout>
+
+## Resumen
+
+- `settings_schema.json` declara los ajustes globales que aparecen en _Theme settings_.
+- Cada `id` se lee como `settings.<id>` en todo el tema.
+- Un `range` admite como máximo 101 pasos y un `default` en un paso válido.
+- `settings_data.json` guarda los valores elegidos y los _presets_ de estilo.
+- El editor reescribe `settings_data.json`: `pull` antes de cada `push`.
+- `font_face` genera el `@font-face` y va dentro de un `<style>`.
