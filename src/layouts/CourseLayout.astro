@@ -3,23 +3,15 @@ import "@fontsource-variable/source-serif-4";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "../styles/global.css";
-
-interface TocItem {
-  href: string;
-  sectionId: string;
-  title: string;
-  current: boolean;
-}
+import CourseNav, { type TocModule } from "../components/CourseNav.astro";
 
 interface Props {
   title: string;
   description: string;
-  courseTitle: string;
-  plannedSections: number;
-  toc: TocItem[];
+  modules: TocModule[];
 }
 
-const { title, description, courseTitle, plannedSections, toc } = Astro.props;
+const { title, description, modules } = Astro.props;
 ---
 
 <!doctype html>
@@ -61,36 +53,8 @@ const { title, description, courseTitle, plannedSections, toc } = Astro.props;
       </div>
     </header>
 
-    <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:grid lg:grid-cols-[16rem_1fr] lg:gap-12">
-      <aside class="mb-10 lg:mb-0">
-        <details class="group rounded-xl border border-surface-2 p-4 lg:sticky lg:top-8" open>
-          <summary class="cursor-pointer list-none text-sm font-semibold lg:cursor-default">
-            {courseTitle}
-            <span class="mt-1 block text-xs font-normal text-muted">
-              {toc.length} de {plannedSections} secciones publicadas
-            </span>
-          </summary>
-          <ol class="mt-4 space-y-1 text-sm">
-            {toc.map((item) => (
-              <li>
-                <a
-                  href={item.href}
-                  aria-current={item.current ? "page" : undefined}
-                  class:list={[
-                    "block rounded-md px-2 py-1.5 transition-colors",
-                    item.current
-                      ? "bg-surface font-semibold text-accent-strong"
-                      : "text-muted hover:text-fg",
-                  ]}
-                >
-                  <span class="mr-1 tabular-nums">{item.sectionId}</span>
-                  {item.title}
-                </a>
-              </li>
-            ))}
-          </ol>
-        </details>
-      </aside>
+    <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:grid lg:grid-cols-[18rem_1fr] lg:gap-12">
+      <CourseNav modules={modules} />
 
       <main>
         <slot />

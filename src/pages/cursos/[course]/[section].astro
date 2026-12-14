@@ -28,27 +28,29 @@ export const getStaticPaths = (async () => {
     props: {
       entry: item.entry,
       course: item.course,
-      toc: ordered
-        .filter((s) => s.course.id === item.course.id)
-        .map((s) => ({ ...link(s), current: s.entry.id === item.entry.id })),
+      modules: courses
+        .map(({ data: course }, index) => ({
+          id: course.id,
+          number: index + 1,
+          title: course.title,
+          plannedSections: course.plannedSections,
+          items: ordered
+            .filter((s) => s.course.id === course.id)
+            .map((s) => ({ ...link(s), current: s.entry.id === item.entry.id })),
+        }))
+        .filter((module) => module.items.length > 0),
       prev: i > 0 ? link(ordered[i - 1]) : undefined,
       next: i < ordered.length - 1 ? link(ordered[i + 1]) : undefined,
     },
   }));
 }) satisfies GetStaticPaths;
 
-const { entry, course, toc, prev, next } = Astro.props;
+const { entry, course, modules, prev, next } = Astro.props;
 const { Content } = await render(entry);
 const { sectionId, title, summary, order, minutes } = entry.data;
 ---
 
-<CourseLayout
-  title={title}
-  description={summary}
-  courseTitle={course.title}
-  plannedSections={course.plannedSections}
-  toc={toc}
->
+<CourseLayout title={title} description={summary} modules={modules}>
   <article class="mx-auto max-w-[68ch]">
     <header class="mb-10">
       <p class="text-sm text-muted">
