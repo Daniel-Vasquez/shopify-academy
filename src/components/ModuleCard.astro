@@ -1,0 +1,55 @@
+---
+import type { Module } from "../lib/course";
+
+interface Props {
+  module: Module;
+}
+
+const { module } = Astro.props;
+const minutes = module.lessons.reduce((total, lesson) => total + lesson.minutes, 0);
+const duration = [
+  Math.floor(minutes / 60) && `${Math.floor(minutes / 60)} h`,
+  minutes % 60 && `${minutes % 60} min`,
+]
+  .filter(Boolean)
+  .join(" ");
+---
+
+<li class="h-full">
+  <a
+    href={module.lessons[0].href}
+    class="group flex h-full min-w-0 flex-col rounded-xl border border-surface-2 bg-bg p-5 transition-colors hover:border-accent hover:bg-surface focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none sm:p-6"
+  >
+    <span class="flex items-center gap-2 text-xs font-semibold tracking-wide uppercase">
+      <span class="rounded-md bg-surface px-2 py-1 text-accent-strong group-hover:bg-surface-2">
+        Módulo {module.number}
+      </span>
+      <span class="text-muted tabular-nums">{module.id}</span>
+    </span>
+
+    <h2 class="mt-4 font-serif text-xl leading-snug font-semibold tracking-tight text-balance">
+      {module.title}
+    </h2>
+
+    {module.description && (
+      <p class="mt-2 line-clamp-3 text-sm leading-relaxed text-muted" title={module.description}>
+        {module.description}
+      </p>
+    )}
+
+    <span class="mt-auto flex items-center justify-between gap-3 pt-6 text-sm">
+      <span class="text-muted tabular-nums">
+        {module.lessons.length} {module.lessons.length === 1 ? "lección" : "lecciones"} · {duration}
+      </span>
+      <span class="shrink-0 font-semibold text-accent-strong">
+        Empezar{" "}
+        <span
+          aria-hidden="true"
+          class="inline-block transition-transform group-hover:translate-x-0.5"
+        >
+          →
+        </span>
+      </span>
+    </span>
+  </a>
+</li>

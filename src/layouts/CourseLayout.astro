@@ -1,77 +1,23 @@
 ---
-import "@fontsource-variable/source-serif-4";
-import "@fontsource-variable/inter";
-import "@fontsource-variable/jetbrains-mono";
-import "../styles/global.css";
-import CourseNav, { type TocModule } from "../components/CourseNav.astro";
+import BaseLayout from "./BaseLayout.astro";
+import CourseNav, { type NavModule } from "../components/CourseNav.astro";
 
 interface Props {
   title: string;
   description: string;
-  modules: TocModule[];
+  modules: NavModule[];
+  active: NavModule;
 }
 
-const { title, description, modules } = Astro.props;
+const { title, description, modules, active } = Astro.props;
 ---
 
-<!doctype html>
-<html lang="es">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{title} · Dani Academy</title>
-    <meta name="description" content={description} />
-    <script is:inline>
-      // Antes de pintar, para no ver un parpadeo del tema equivocado
-      (() => {
-        let theme;
-        try {
-          theme = localStorage.getItem("theme");
-        } catch {}
-        if (theme !== "light" && theme !== "dark") {
-          theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-        }
-        document.documentElement.dataset.theme = theme;
-      })();
-    </script>
-  </head>
-  <body class="min-h-screen font-sans antialiased">
-    <header class="border-b border-surface-2">
-      <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-        <a href="/" class="font-serif text-lg font-semibold tracking-tight">
-          Dani Academy
-        </a>
-        <button
-          id="theme-toggle"
-          type="button"
-          class="rounded-lg border border-surface-2 px-3 py-1.5 text-sm text-muted transition-colors hover:border-accent hover:text-fg"
-          aria-label="Cambiar entre modo claro y oscuro"
-        >
-          <span class="dark:hidden">Modo oscuro</span>
-          <span class="hidden dark:inline">Modo claro</span>
-        </button>
-      </div>
-    </header>
+<BaseLayout title={title} description={description}>
+  <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-12">
+    <CourseNav modules={modules} active={active} />
 
-    <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:grid lg:grid-cols-[18rem_1fr] lg:gap-12">
-      <CourseNav modules={modules} />
-
-      <main>
-        <slot />
-      </main>
-    </div>
-
-    <script>
-      document.getElementById("theme-toggle")?.addEventListener("click", () => {
-        const root = document.documentElement;
-        const next = root.dataset.theme === "dark" ? "light" : "dark";
-        root.dataset.theme = next;
-        try {
-          localStorage.setItem("theme", next);
-        } catch {
-          // Sin localStorage, el tema dura lo que la página
-        }
-      });
-    </script>
-  </body>
-</html>
+    <main class="min-w-0">
+      <slot />
+    </main>
+  </div>
+</BaseLayout>

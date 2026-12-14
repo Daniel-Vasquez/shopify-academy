@@ -1,34 +1,40 @@
 ---
-export interface TocItem {
+export interface NavLesson {
   href: string;
   sectionId: string;
   title: string;
   current: boolean;
 }
 
-export interface TocModule {
+export interface NavModule {
   id: string;
   number: number;
   title: string;
+  href: string;
   plannedSections: number;
-  items: TocItem[];
+  lessons: NavLesson[];
 }
 
 interface Props {
-  modules: TocModule[];
+  modules: NavModule[];
+  active: NavModule;
 }
 
-const { modules } = Astro.props;
-const current = modules.flatMap((m) => m.items).find((item) => item.current);
+const { modules, active } = Astro.props;
+const current = active.lessons.find((lesson) => lesson.current);
+const focusRing = "focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none";
 ---
 
-<aside class="mb-10 lg:mb-0">
+<aside class="mb-10 min-w-0 lg:mb-0">
   <button
     id="course-nav-open"
     type="button"
     aria-controls="course-nav"
     aria-expanded="false"
-    class="flex w-full items-center gap-3 rounded-xl border border-surface-2 px-4 py-3 text-left text-sm transition-colors hover:border-accent lg:hidden"
+    class:list={[
+      "flex w-full min-w-0 items-center gap-3 overflow-hidden rounded-xl border border-surface-2 px-4 py-3 text-left text-sm transition-colors hover:border-accent lg:hidden",
+      focusRing,
+    ]}
   >
     <svg
       aria-hidden="true"
@@ -41,10 +47,12 @@ const current = modules.flatMap((m) => m.items).find((item) => item.current);
     >
       <path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13"></path>
     </svg>
-    <span class="min-w-0">
-      <span class="block text-xs text-muted">Índice del curso</span>
+    <span class="min-w-0 flex-1">
+      <span class="block truncate text-xs text-muted" title={active.title}>
+        Módulo {active.number} · {active.title}
+      </span>
       {current && (
-        <span class="block truncate font-semibold">
+        <span class="block truncate font-semibold" title={current.title}>
           <span class="tabular-nums">{current.sectionId}</span> · {current.title}
         </span>
       )}
@@ -57,12 +65,12 @@ const current = modules.flatMap((m) => m.items).find((item) => item.current);
     id="course-nav"
     class="invisible fixed inset-y-0 left-0 z-50 flex w-80 max-w-[85vw] -translate-x-full flex-col border-r border-surface-2 bg-bg p-4 transition-[translate,visibility] duration-200 data-open:visible data-open:translate-x-0 lg:visible lg:sticky lg:top-8 lg:z-auto lg:max-h-[calc(100vh-4rem)] lg:w-auto lg:max-w-none lg:translate-x-0 lg:rounded-xl lg:border lg:transition-none"
   >
-    <div class="mb-3 flex items-center justify-between lg:hidden">
-      <span class="text-sm font-semibold">Índice del curso</span>
+    <div class="mb-2 flex items-center justify-between gap-2 lg:hidden">
+      <span class="text-sm font-semibold">Índice del módulo</span>
       <button
         id="course-nav-close"
         type="button"
-        class="rounded-lg px-2 py-1 text-sm text-muted transition-colors hover:text-fg"
+        class:list={["rounded-lg p-1 text-muted transition-colors hover:text-fg", focusRing]}
         aria-label="Cerrar el índice"
       >
         <svg
@@ -79,96 +87,127 @@ const current = modules.flatMap((m) => m.items).find((item) => item.current);
       </button>
     </div>
 
+    <a
+      href="/"
+      class:list={[
+        "-mx-1 self-start rounded-md px-1 py-0.5 text-sm text-muted transition-colors hover:text-accent-strong",
+        focusRing,
+      ]}
+    >
+      ← Todos los módulos
+    </a>
+
+    <div class="relative mt-3" data-switcher>
+      <button
+        id="module-switcher"
+        type="button"
+        aria-expanded="false"
+        aria-controls="module-switcher-list"
+        aria-label={`Módulo ${active.number}: ${active.title}. Cambiar de módulo`}
+        class:list={[
+          "group flex w-full min-w-0 items-center gap-3 overflow-hidden rounded-lg border border-surface-2 bg-surface px-3 py-2.5 text-left transition-colors hover:border-accent",
+          focusRing,
+        ]}
+      >
+        <span class="min-w-0 flex-1">
+          <span class="block text-xs font-semibold tracking-wide text-accent-strong uppercase">
+            Módulo {active.number}
+          </span>
+          <span class="mt-0.5 block truncate text-sm font-semibold text-fg" title={active.title}>
+            {active.title}
+          </span>
+        </span>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="size-4 shrink-0 text-muted transition-transform duration-200 group-aria-expanded:rotate-180"
+        >
+          <path d="M5 7.5l5 5 5-5"></path>
+        </svg>
+      </button>
+
+      <ul
+        id="module-switcher-list"
+        class="absolute inset-x-0 top-full z-10 mt-1 max-h-72 space-y-0.5 overflow-y-auto rounded-lg border border-surface-2 bg-bg p-1 shadow-lg"
+        hidden
+      >
+        {modules.map((module) => {
+          const isActive = module.id === active.id;
+          return (
+            <li>
+              <a
+                href={module.href}
+                aria-current={isActive ? "true" : undefined}
+                class:list={[
+                  "flex min-w-0 items-center gap-2 overflow-hidden rounded-md px-2 py-2 text-sm transition-colors",
+                  focusRing,
+                  isActive
+                    ? "bg-surface font-semibold text-accent-strong"
+                    : "text-fg hover:bg-surface",
+                ]}
+              >
+                <span class="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-xs font-semibold text-muted tabular-nums">
+                  {module.number}
+                </span>
+                <span class="min-w-0 flex-1 truncate" title={module.title}>
+                  {module.title}
+                </span>
+                <span class="shrink-0 text-xs text-muted tabular-nums">
+                  {module.lessons.length}
+                </span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+
+    <p class="mt-2 px-1 text-xs text-muted">
+      {active.lessons.length} de {active.plannedSections} lecciones publicadas
+    </p>
+
     <label for="course-nav-filter" class="sr-only">
-      Filtrar lecciones por código o título
+      Filtrar las lecciones del módulo por código o título
     </label>
     <input
       id="course-nav-filter"
       type="search"
       autocomplete="off"
-      placeholder="Filtrar: B2.1, Liquid, CLI…"
-      class="w-full rounded-lg border border-surface-2 bg-surface px-3 py-2 text-sm text-fg placeholder:text-muted focus:border-accent focus:outline-none"
+      placeholder={`Filtrar: ${active.lessons[0]?.sectionId ?? ""}, título…`}
+      class="mt-3 w-full rounded-lg border border-surface-2 bg-bg px-3 py-2 text-sm text-fg placeholder:text-muted focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
     />
 
     <nav
       id="course-nav-scroll"
-      aria-label="Índice de los módulos"
-      class="relative -mx-1 mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1"
+      aria-label={`Lecciones del módulo ${active.number}`}
+      class="relative mt-3 min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"
     >
-      <ul class="space-y-1">
-        {modules.map((module) => {
-          const open = module.items.some((item) => item.current);
-          const panelId = `modulo-${module.id.toLowerCase()}`;
-          return (
-            <li data-module>
-              <button
-                type="button"
-                aria-expanded={open ? "true" : "false"}
-                aria-controls={panelId}
-                data-module-toggle
-                class="group flex w-full items-start gap-2 rounded-lg px-2 py-2 text-left transition-colors hover:bg-surface"
-              >
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 20 20"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  class="mt-0.5 size-4 shrink-0 text-muted transition-transform duration-200 group-aria-expanded:rotate-90"
-                >
-                  <path d="M7.5 5l5 5-5 5" />
-                </svg>
-                <span class="min-w-0 flex-1">
-                  <span
-                    class:list={[
-                      "block text-xs font-semibold tracking-wide uppercase",
-                      open ? "text-accent-strong" : "text-muted",
-                    ]}
-                  >
-                    Módulo {module.number}
-                  </span>
-                  <span class="mt-0.5 block text-sm leading-snug font-semibold text-fg">
-                    {module.title}
-                  </span>
-                </span>
-                <span class="mt-0.5 shrink-0 rounded-full bg-surface px-2 py-0.5 text-xs text-muted tabular-nums group-hover:bg-surface-2">
-                  <span aria-hidden="true">
-                    {module.items.length}/{module.plannedSections}
-                  </span>
-                  <span class="sr-only">
-                    {module.items.length} de {module.plannedSections} lecciones publicadas
-                  </span>
-                </span>
-              </button>
-              <ol
-                id={panelId}
-                class="mt-1 mb-2 ml-4 space-y-0.5 border-l border-surface-2 pl-2 text-sm"
-                hidden={!open}
-              >
-                {module.items.map((item) => (
-                  <li data-lesson data-search={`${item.sectionId} ${item.title}`}>
-                    <a
-                      href={item.href}
-                      aria-current={item.current ? "page" : undefined}
-                      class:list={[
-                        "-ml-[9px] flex gap-2 rounded-r-md border-l-2 px-2 py-1.5 transition-colors",
-                        item.current
-                          ? "border-accent-strong bg-surface font-semibold text-accent-strong"
-                          : "border-transparent text-muted hover:border-surface-2 hover:text-fg",
-                      ]}
-                    >
-                      <span class="shrink-0 tabular-nums">{item.sectionId}</span>
-                      <span>{item.title}</span>
-                    </a>
-                  </li>
-                ))}
-              </ol>
-            </li>
-          );
-        })}
-      </ul>
+      <ol class="space-y-0.5 text-sm">
+        {active.lessons.map((lesson) => (
+          <li data-lesson data-search={`${lesson.sectionId} ${lesson.title}`}>
+            <a
+              href={lesson.href}
+              aria-current={lesson.current ? "page" : undefined}
+              title={lesson.title}
+              class:list={[
+                "flex min-w-0 items-center gap-2.5 overflow-hidden rounded-r-md border-l-2 px-2.5 py-2 transition-colors",
+                focusRing,
+                lesson.current
+                  ? "border-accent-strong bg-surface font-semibold text-accent-strong"
+                  : "border-surface-2 text-muted hover:border-accent hover:bg-surface hover:text-fg",
+              ]}
+            >
+              <span class="shrink-0 text-xs tabular-nums">{lesson.sectionId}</span>
+              <span class="min-w-0 flex-1 truncate">{lesson.title}</span>
+            </a>
+          </li>
+        ))}
+      </ol>
       <p id="course-nav-empty" class="px-2 py-6 text-center text-sm text-muted" hidden>
         Ninguna lección coincide con «<span data-query></span>».
       </p>
@@ -182,67 +221,60 @@ const current = modules.flatMap((m) => m.items).find((item) => item.current);
   const openButton = document.getElementById("course-nav-open");
   const closeButton = document.getElementById("course-nav-close");
   const overlay = document.getElementById("course-nav-overlay");
+  const switcher = document.getElementById("module-switcher");
+  const switcherList = document.getElementById("module-switcher-list");
   const filter = document.getElementById("course-nav-filter") as HTMLInputElement | null;
   const empty = document.getElementById("course-nav-empty");
 
-  if (panel && scroller && openButton && closeButton && overlay && filter && empty) {
-    const modules = [...panel.querySelectorAll<HTMLElement>("[data-module]")];
-    const toggleOf = (module: HTMLElement) =>
-      module.querySelector<HTMLButtonElement>("[data-module-toggle]")!;
-    const listOf = (module: HTMLElement) => module.querySelector<HTMLOListElement>("ol")!;
-
-    const setOpen = (module: HTMLElement, open: boolean) => {
-      toggleOf(module).setAttribute("aria-expanded", String(open));
-      listOf(module).hidden = !open;
-    };
-
+  if (
+    panel &&
+    scroller &&
+    openButton &&
+    closeButton &&
+    overlay &&
+    switcher &&
+    switcherList &&
+    filter &&
+    empty
+  ) {
     // La lección actual, centrada en el área con scroll del índice
     const revealCurrent = () => {
       const active = scroller.querySelector<HTMLElement>('[aria-current="page"]');
       if (active) scroller.scrollTop = active.offsetTop - scroller.clientHeight / 2;
     };
 
-    // Acordeón: cada módulo se abre y se cierra con su botón (Enter y Espacio incluidos)
-    for (const module of modules) {
-      toggleOf(module).addEventListener("click", () => {
-        setOpen(module, toggleOf(module).getAttribute("aria-expanded") !== "true");
-      });
-    }
+    // Selector de módulo: se abre con su botón y se cierra con Escape o al pulsar fuera
+    const setSwitcher = (open: boolean) => {
+      switcher.setAttribute("aria-expanded", String(open));
+      switcherList.hidden = !open;
+      if (open) switcherList.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
+    };
 
-    // Filtro: sin tildes ni mayúsculas, por código o título; abre los módulos con coincidencias
+    switcher.addEventListener("click", () => {
+      setSwitcher(switcher.getAttribute("aria-expanded") !== "true");
+    });
+    document.addEventListener("click", (event) => {
+      if (!switcherList.hidden && !(event.target as HTMLElement).closest("[data-switcher]")) {
+        setSwitcher(false);
+      }
+    });
+
+    // Filtro: sin tildes ni mayúsculas, por código o título, solo en el módulo activo
     const normalize = (text: string) =>
       text
         .normalize("NFD")
         .replace(/[̀-ͯ]/g, "")
         .toLowerCase()
         .trim();
-    let saved: boolean[] | null = null;
+    const lessons = [...scroller.querySelectorAll<HTMLElement>("[data-lesson]")];
 
     filter.addEventListener("input", () => {
       const query = normalize(filter.value);
-
-      if (!query) {
-        for (const module of modules) module.hidden = false;
-        for (const lesson of panel.querySelectorAll<HTMLElement>("[data-lesson]"))
-          lesson.hidden = false;
-        if (saved) modules.forEach((module, i) => setOpen(module, saved![i]));
-        saved = null;
-        empty.hidden = true;
-        return;
-      }
-
-      saved ??= modules.map((module) => toggleOf(module).getAttribute("aria-expanded") === "true");
       let matches = 0;
-      for (const module of modules) {
-        let found = 0;
-        for (const lesson of module.querySelectorAll<HTMLElement>("[data-lesson]")) {
-          const hit = normalize(lesson.dataset.search ?? "").includes(query);
-          lesson.hidden = !hit;
-          if (hit) found++;
-        }
-        module.hidden = found === 0;
-        if (found) setOpen(module, true);
-        matches += found;
+      for (const lesson of lessons) {
+        const hit = !query || normalize(lesson.dataset.search ?? "").includes(query);
+        lesson.hidden = !hit;
+        if (hit) matches++;
       }
       empty.hidden = matches > 0;
       empty.querySelector("[data-query]")!.textContent = filter.value.trim();
@@ -265,8 +297,9 @@ const current = modules.flatMap((m) => m.items).find((item) => item.current);
       if (open) {
         revealCurrent();
         filter.focus();
-      } else if (panel.contains(document.activeElement)) {
-        openButton.focus();
+      } else {
+        setSwitcher(false);
+        if (panel.contains(document.activeElement)) openButton.focus();
       }
     };
 
@@ -274,7 +307,13 @@ const current = modules.flatMap((m) => m.items).find((item) => item.current);
     closeButton.addEventListener("click", () => setDrawer(false));
     overlay.addEventListener("click", () => setDrawer(false));
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && panel.hasAttribute("data-open")) setDrawer(false);
+      if (event.key !== "Escape") return;
+      if (!switcherList.hidden) {
+        setSwitcher(false);
+        switcher.focus();
+      } else if (panel.hasAttribute("data-open")) {
+        setDrawer(false);
+      }
     });
     panel.addEventListener("click", (event) => {
       if ((event.target as HTMLElement).closest("a")) setDrawer(false);

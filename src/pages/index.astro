@@ -1,10 +1,33 @@
 ---
-import { getCollection } from "astro:content";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import ModuleCard from "../components/ModuleCard.astro";
+import { getCourseTree } from "../lib/course";
 
-const [course] = await getCollection("courses", ({ data }) => data.published);
-const [first] = (
-  await getCollection("sections", ({ data }) => data.course === course.data.id)
-).sort((a, b) => a.data.order - b.data.order);
-
-return Astro.redirect(`/cursos/${course.data.slug}/${first.id.split("/").pop()}`);
+const modules = await getCourseTree();
+const lessons = modules.reduce((total, module) => total + module.lessons.length, 0);
 ---
+
+<BaseLayout description="Desarrollo de temas de Shopify, módulo a módulo: del entorno con Partners y CLI a la anatomía de un tema Online Store 2.0.">
+  <main class="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
+    <header class="max-w-[60ch]">
+      <p class="text-sm text-muted">
+        {modules.length} módulos · {lessons} lecciones
+      </p>
+      <h1 class="mt-3 font-serif text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+        Desarrollo en Shopify: temas y apps
+      </h1>
+      <p class="mt-4 font-serif text-lg leading-relaxed text-muted">
+        Elige un módulo para empezar por su primera lección.
+      </p>
+    </header>
+
+    <ul
+      class="mt-10 grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3"
+      aria-label="Módulos del curso"
+    >
+      {modules.map((module) => (
+        <ModuleCard module={module} />
+      ))}
+    </ul>
+  </main>
+</BaseLayout>

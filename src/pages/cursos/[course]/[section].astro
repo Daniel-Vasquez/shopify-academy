@@ -1,60 +1,59 @@
 ---
 import type { GetStaticPaths } from "astro";
-import { getCollection, render } from "astro:content";
+import { render } from "astro:content";
 import CourseLayout from "../../../layouts/CourseLayout.astro";
 import Callout from "../../../components/Callout.astro";
 import MarkAsReadButton from "../../../components/MarkAsReadButton";
 import SectionNav from "../../../components/SectionNav.astro";
+import { getCourseTree } from "../../../lib/course";
 
 export const getStaticPaths = (async () => {
-  const courses = await getCollection("courses", ({ data }) => data.published);
-  const sections = await getCollection("sections");
+  const tree = await getCourseTree();
+  const ordered = tree.flatMap((module) => module.lessons.map((lesson) => ({ lesson, module })));
 
-  const ordered = courses.flatMap(({ data: course }) =>
-    sections
-      .filter((s) => s.data.course === course.id)
-      .sort((a, b) => a.data.order - b.data.order)
-      .map((entry) => ({ entry, course })),
-  );
-
-  const link = ({ entry, course }: (typeof ordered)[number]) => ({
-    href: `/cursos/${course.slug}/${entry.id.split("/").pop()}`,
-    sectionId: entry.data.sectionId,
-    title: entry.data.title,
+  const link = ({ lesson }: (typeof ordered)[number]) => ({
+    href: lesson.href,
+    sectionId: lesson.sectionId,
+    title: lesson.title,
   });
 
-  return ordered.map((item, i) => ({
-    params: { course: item.course.slug, section: item.entry.id.split("/").pop() },
-    props: {
-      entry: item.entry,
-      course: item.course,
-      modules: courses
-        .map(({ data: course }, index) => ({
-          id: course.id,
-          number: index + 1,
-          title: course.title,
-          plannedSections: course.plannedSections,
-          items: ordered
-            .filter((s) => s.course.id === course.id)
-            .map((s) => ({ ...link(s), current: s.entry.id === item.entry.id })),
-        }))
-        .filter((module) => module.items.length > 0),
-      prev: i > 0 ? link(ordered[i - 1]) : undefined,
-      next: i < ordered.length - 1 ? link(ordered[i + 1]) : undefined,
-    },
-  }));
+  return ordered.map((item, i) => {
+    const modules = tree.map((module) => ({
+      id: module.id,
+      number: module.number,
+      title: module.title,
+      href: module.lessons[0].href,
+      plannedSections: module.plannedSections,
+      lessons: module.lessons.map((lesson) => ({
+        ...link({ lesson, module }),
+        current: lesson.entry.id === item.lesson.entry.id,
+      })),
+    }));
+
+    return {
+      params: { course: item.module.slug, section: item.lesson.entry.id.split("/").pop() },
+      props: {
+        entry: item.lesson.entry,
+        plannedSections: item.module.plannedSections,
+        modules,
+        active: modules.find((module) => module.id === item.module.id)!,
+        prev: i > 0 ? link(ordered[i - 1]) : undefined,
+        next: i < ordered.length - 1 ? link(ordered[i + 1]) : undefined,
+      },
+    };
+  });
 }) satisfies GetStaticPaths;
 
-const { entry, course, modules, prev, next } = Astro.props;
+const { entry, plannedSections, modules, active, prev, next } = Astro.props;
 const { Content } = await render(entry);
 const { sectionId, title, summary, order, minutes } = entry.data;
 ---
 
-<CourseLayout title={title} description={summary} modules={modules}>
+<CourseLayout title={title} description={summary} modules={modules} active={active}>
   <article class="mx-auto max-w-[68ch]">
     <header class="mb-10">
       <p class="text-sm text-muted">
-        {sectionId} · Sección {order} de {course.plannedSections} · {minutes} min
+        {sectionId} · Sección {order} de {plannedSections} · {minutes} min
       </p>
       <h1 class="mt-3 font-serif text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
         {title}
